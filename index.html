@@ -343,6 +343,8 @@ th{letter-spacing:.045em}
 #recoveryScreen .login-card,#accountPasswordScreen .login-card{max-width:460px}
 #recoveryScreen .login-form .btn,#accountPasswordScreen .login-form .btn{justify-content:center}
 #recoveryScreen .login-note,#accountPasswordScreen .login-note{line-height:1.65}
+.auth-provider-note{font-size:10px;color:var(--muted);line-height:1.55;margin-top:7px}
+.auth-status{font-size:11px;line-height:1.5;color:var(--green);min-height:16px}
 .team-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 @media(max-width:680px){.user-chip{gap:6px;padding:6px}.account-link{padding:5px}.team-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
@@ -379,22 +381,26 @@ th{letter-spacing:.045em}
   <div class="login-brand"><div class="login-mark">CA</div><div><div class="login-title">Central de Análise</div><div class="login-sub">Ambiente de trabalho · PS UFPA</div></div></div>
   <div class="login-tabs"><button type="button" id="showLoginTab" class="active">Entrar</button><button type="button" id="showRegisterTab">Criar acesso</button></div>
   <form id="loginForm" class="login-form">
-   <div><label for="loginUsername">Usuário</label><input class="field" id="loginUsername" name="username" autocomplete="username" required placeholder="Seu usuário"></div>
+   <div><label for="loginUsername">E-mail ou usuário</label><input class="field" id="loginUsername" name="username" type="text" autocomplete="username" required placeholder="seu@email.com ou usuário"></div>
    <div><label for="loginPassword">Senha</label><input class="field" id="loginPassword" name="password" type="password" autocomplete="current-password" required placeholder="Sua senha"></div>
    <div id="loginError" class="login-error" aria-live="polite"></div>
    <button class="btn primary" type="submit">Acessar sistema</button>
    <button class="auth-link" id="forgotPasswordLink" type="button">Esqueceu a senha?</button>
   </form>
+  <div class="auth-provider-note">Novos acessos utilizam e-mail e senha do Firebase. Cadastros locais antigos continuam podendo entrar pelo nome de usuário até serem vinculados a um e-mail.</div>
   <div id="recoveryCodeNotice" class="recovery-code-notice hidden" aria-live="polite"></div>
   <form id="registerForm" class="login-form hidden">
    <div><label for="registerName">Nome completo</label><input class="field" id="registerName" name="name" autocomplete="name" required placeholder="Nome do analista"></div>
    <div><label for="registerNickname">Apelido</label><input class="field" id="registerNickname" name="nickname" required placeholder="Como deseja aparecer no ranking"></div>
-   <div><label for="registerUsername">Criar usuário</label><input class="field" id="registerUsername" name="username" autocomplete="username" required minlength="3" placeholder="Mínimo de 3 caracteres"></div>
-   <div><label for="registerPassword">Criar senha</label><input class="field" id="registerPassword" name="password" type="password" autocomplete="new-password" required minlength="6" placeholder="Mínimo de 6 caracteres"></div>
+   <div><label for="registerEmail">E-mail</label><input class="field" id="registerEmail" name="email" type="email" autocomplete="email" required placeholder="seu@email.com"></div>
+   <div><label for="registerUsername">Criar usuário interno</label><input class="field" id="registerUsername" name="username" autocomplete="username" required minlength="3" placeholder="Mínimo de 3 caracteres"></div>
+   <div><label for="registerExistingPassword">Senha atual do cadastro local (opcional)</label><input class="field" id="registerExistingPassword" name="existingPassword" type="password" autocomplete="current-password" placeholder="Preencha somente para migrar conta antiga"></div>
+   <div><label for="registerPassword">Criar senha do e-mail</label><input class="field" id="registerPassword" name="password" type="password" autocomplete="new-password" required minlength="6" placeholder="Mínimo de 6 caracteres"></div>
    <div id="registerError" class="login-error" aria-live="polite"></div>
-   <button class="btn primary" type="submit">Criar acesso de analista</button>
+   <button class="btn primary" type="submit">Criar acesso com e-mail</button>
+   <div class="helper">A autenticação será feita pelo Firebase. Para criar uma conta nova, escolha um usuário ainda não utilizado. Para migrar um cadastro local seu, informe o mesmo usuário e a senha antiga no campo opcional; o perfil, a permissão e o histórico serão preservados. A conta principal protegida continua com o login local.</div>
   </form>
-  <div class="login-note">Contas de analista ficam armazenadas neste navegador nesta versão de demonstração. A autenticação poderá ser conectada à base central posteriormente.</div>
+  <div class="login-note">Login e senha de novos cadastros são gerenciados pelo Firebase Authentication. Perfis, permissões, treinamento e demais dados da Central continuam no LocalStorage deste navegador.</div>
  </div>
 </section>
 <section id="recoveryScreen" class="login-screen hidden">
@@ -409,7 +415,14 @@ th{letter-spacing:.045em}
    <button class="btn primary" type="submit">Redefinir senha</button>
    <button class="btn" id="backToLoginFromRecovery" type="button">Voltar ao login</button>
   </form>
-  <div class="login-note">Como o sistema funciona em LocalStorage, não envia e-mail de redefinição. A recuperação depende do código entregue no cadastro. Contas antigas sem código precisam de redefinição pelo administrador na aba Equipe.</div>
+  <div class="divider"></div>
+  <form id="firebasePasswordResetForm" class="login-form">
+   <div><strong style="font-size:12px">Ou recuperar pelo e-mail</strong><div class="helper">Para contas cadastradas pelo Firebase, enviaremos um link oficial de redefinição.</div></div>
+   <div><label for="firebaseResetEmail">E-mail da conta</label><input class="field" id="firebaseResetEmail" name="email" type="email" autocomplete="email" required placeholder="seu@email.com"></div>
+   <div id="firebaseResetError" class="login-error" aria-live="polite"></div>
+   <button class="btn" type="submit">Enviar link de redefinição</button>
+  </form>
+  <div class="login-note">Contas locais antigas continuam podendo usar o código de recuperação. Contas Firebase podem redefinir a senha pelo link enviado por e-mail.</div>
  </div>
 </section>
 <section id="accountPasswordScreen" class="login-screen hidden">
@@ -754,9 +767,74 @@ function makeRecoveryCode(){const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';co
 function issueRecoveryCode(user){const code=makeRecoveryCode();user.recoverySalt='recovery-'+uid();user.recoveryHash=localPasswordHash(code.replace(/[^A-Z0-9]/gi,'').toUpperCase(),user.recoverySalt);return code}
 function setUserPassword(user,password){user.salt='password-'+uid();user.passwordHash=localPasswordHash(password,user.salt)}
 function recoverAccount(username,code,newPassword){const user=state.auth.users.find(u=>u.username.toLowerCase()===String(username||'').trim().toLowerCase());if(!user)throw new Error('Não encontramos esse usuário. Confira o nome de acesso.');if(!user.recoveryHash||!user.recoverySalt)throw new Error('Esta conta foi criada antes do código de recuperação. Solicite ao administrador a redefinição pela aba Equipe.');if(user.recoveryHash!==localPasswordHash(String(code||'').replace(/[^A-Z0-9]/gi,'').toUpperCase(),user.recoverySalt))throw new Error('Código de recuperação inválido.');if(String(newPassword||'').length<6)throw new Error('A nova senha precisa ter pelo menos 6 caracteres.');setUserPassword(user,newPassword);const newCode=issueRecoveryCode(user);saveState();return {user,recoveryCode:newCode}}
-function loginUser(username,password){const user=state.auth.users.find(u=>u.username.toLowerCase()===String(username).trim().toLowerCase());if(!user||user.passwordHash!==localPasswordHash(password,user.salt))return false;state.auth.sessionUserId=user.id;state.profileName=user.nickname||user.name||user.username;activeTab=user.role==='admin'?'cronograma':'treinamento';chatWidgetOpen=false;screenMode='app';saveState();render();return true}
-function registerAnalyst(data){const username=String(data.username||'').trim().toLowerCase();if(username.length<3)throw new Error('O usuário precisa ter ao menos 3 caracteres.');if(username===BOOT_USER)throw new Error('Este usuário não está disponível.');if(state.auth.users.some(u=>u.username.toLowerCase()===username))throw new Error('Este usuário já está cadastrado neste navegador.');if(String(data.password||'').length<6)throw new Error('A senha precisa ter ao menos 6 caracteres.');const user={id:uid(),username,passwordHash:'',salt:'',role:'analyst',name:String(data.name||'').trim(),nickname:String(data.nickname||'').trim(),createdAt:new Date().toISOString()};setUserPassword(user,data.password);const recoveryCode=issueRecoveryCode(user);state.auth.users.push(user);saveState();return {user,recoveryCode}}
-function logoutUser(){state.auth.sessionUserId=null;saveState();chatPendingAttachment=null;chatWidgetOpen=false;quizRun=null;quizResult=null;screenMode='login';render()}
+function loginUser(username,password){const user=state.auth.users.find(u=>u.username.toLowerCase()===String(username).trim().toLowerCase());if(!user||user.passwordHash!==localPasswordHash(password,user.salt))return false;window.CACFirebase?.signOut?.().catch(err=>console.warn('Falha ao encerrar sessão Firebase anterior:',err));state.auth.sessionUserId=user.id;state.profileName=user.nickname||user.name||user.username;activeTab=user.role==='admin'?'cronograma':'treinamento';chatWidgetOpen=false;screenMode='app';saveState();render();return true}
+function registerAnalyst(data){
+ const username=String(data.username||'').trim().toLowerCase(),email=String(data.email||'').trim().toLowerCase();
+ if(username.length<3)throw new Error('O usuário interno precisa ter ao menos 3 caracteres.');
+ if(username===BOOT_USER)throw new Error('A conta principal protegida não pode ser vinculada por este formulário. Crie um acesso por e-mail e depois atribua a permissão de administrador pela aba Equipe.');
+ if(!/^\S+@\S+\.\S+$/.test(email))throw new Error('Informe um endereço de e-mail válido.');
+ if(String(data.firebaseUid||'').trim()==='')throw new Error('A autenticação Firebase não retornou um identificador válido.');
+ const existing=state.auth.users.find(u=>String(u.username||'').toLowerCase()===username);
+ if(existing?.builtIn)throw new Error('A conta principal protegida permanece com o login local. Crie outro usuário por e-mail e, se necessário, promova-o pela aba Equipe.');
+ if(existing?.firebaseUid)throw new Error('Este usuário interno já está vinculado ao Firebase. Entre pela tela de login com o e-mail correspondente.');
+ if(existing&&(!data.existingPassword||existing.passwordHash!==localPasswordHash(String(data.existingPassword),existing.salt)))throw new Error('Este usuário já existe. Para migrá-lo, informe a senha atual desse cadastro local no campo indicado.');
+ if(existing?.email&&String(existing.email).toLowerCase()!==email)throw new Error('Este cadastro local já possui outro e-mail associado.');
+ const previous=existing?{...existing}:null,oldSession=state.auth.sessionUserId;
+ const user=existing||{id:uid(),username,passwordHash:'',salt:'',role:'analyst',createdAt:new Date().toISOString()};
+ user.email=email;user.firebaseUid=String(data.firebaseUid);user.authProvider='firebase';user.passwordHash='';user.salt='';delete user.recoveryHash;delete user.recoverySalt;
+ user.name=String(data.name||user.name||'').trim();user.nickname=String(data.nickname||user.nickname||'').trim();
+ if(!existing)state.auth.users.push(user);
+ state.auth.sessionUserId=user.id;state.profileName=user.nickname||user.name||user.username;
+ if(!saveState()){
+  if(existing)Object.assign(existing,previous);else state.auth.users=state.auth.users.filter(x=>x.id!==user.id);
+  state.auth.sessionUserId=oldSession;
+  throw new Error('Não foi possível salvar o perfil local. Libere espaço no navegador e tente novamente.');
+ }
+ activeTab=user.role==='admin'?'cronograma':'treinamento';chatWidgetOpen=false;screenMode='app';render();
+ return {user,linkedLegacyProfile:!!existing};
+}
+function loginUserFromFirebase(firebaseUser){
+ const email=String(firebaseUser?.email||'').trim().toLowerCase();
+ if(!email||!firebaseUser?.uid)throw new Error('O Firebase não retornou e-mail e identificador válidos.');
+ let user=state.auth.users.find(u=>u.firebaseUid===firebaseUser.uid||String(u.email||'').toLowerCase()===email);
+ const previous=user?{...user}:null,oldSession=state.auth.sessionUserId;
+ if(!user){
+  const raw=(email.split('@')[0]||'analista').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9_-]/g,'').slice(0,22);
+  let username=raw.length>=3?raw:`analista-${String(firebaseUser.uid).slice(-5)}`;
+  if(username===BOOT_USER||state.auth.users.some(u=>String(u.username||'').toLowerCase()===username))username=`${username.slice(0,17)}-${String(firebaseUser.uid).slice(-5)}`;
+  user={id:uid(),username,passwordHash:'',salt:'',role:'analyst',name:firebaseUser.displayName||email.split('@')[0],nickname:firebaseUser.displayName||email.split('@')[0],createdAt:new Date().toISOString()};
+  state.auth.users.push(user);
+ }
+ user.email=email;user.firebaseUid=String(firebaseUser.uid);user.authProvider='firebase';user.passwordHash='';user.salt='';
+ state.auth.sessionUserId=user.id;state.profileName=user.nickname||user.name||user.username;
+ if(!saveState()){
+  if(previous)Object.assign(user,previous);else state.auth.users=state.auth.users.filter(x=>x.id!==user.id);
+  state.auth.sessionUserId=oldSession;
+  throw new Error('Não foi possível salvar o perfil local. Libere espaço no navegador e tente novamente.');
+ }
+ activeTab=user.role==='admin'?'cronograma':'treinamento';chatWidgetOpen=false;screenMode='app';render();return user;
+}
+function firebaseAuthErrorMessage(error){
+ const code=String(error?.code||'');
+ const messages={
+  'auth/operation-not-allowed':'O login por e-mail/senha ainda não está ativado no Firebase Console.',
+  'auth/unauthorized-domain':'Este domínio ainda não está autorizado no Firebase Authentication.',
+  'auth/email-already-in-use':'Este e-mail já possui uma conta. Use a tela de login.',
+  'auth/invalid-email':'O endereço de e-mail informado não é válido.',
+  'auth/weak-password':'A senha não atende aos requisitos mínimos do Firebase.',
+  'auth/invalid-credential':'E-mail ou senha incorretos.',
+  'auth/user-disabled':'Esta conta foi desativada no Firebase.',
+  'auth/network-request-failed':'Falha de conexão. Verifique a internet e tente novamente.',
+  'auth/too-many-requests':'Muitas tentativas. Aguarde um pouco antes de tentar novamente.'
+ };
+ return messages[code]||error?.message||'Não foi possível concluir a autenticação Firebase.';
+}
+async function waitForFirebaseAuth(){
+ const api=await window.CACFirebaseReady;
+ if(!api?.initialized||!api.auth)throw new Error(api?.error||'A autenticação Firebase não ficou disponível. Verifique a conexão e o carregamento do SDK.');
+ return api;
+}
+function logoutUser(){window.CACFirebase?.signOut?.().catch(err=>console.warn('Falha ao encerrar sessão Firebase:',err));state.auth.sessionUserId=null;saveState();chatPendingAttachment=null;chatWidgetOpen=false;quizRun=null;quizResult=null;screenMode='login';render()}
 let searchState={courses:'',campus:'',quota:'',schedule:'',cota:'',chatDraft:''};
 function activeEdition(){return state.editions.find(e=>e.id===state.activeEditionId)||state.editions[0]}
 function saveState(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(state));return true}catch(e){toast('Não foi possível salvar: armazenamento local cheio. Exporte um backup e remova arquivos antigos.');console.error(e);return false}}
@@ -1888,7 +1966,7 @@ function renderTeam(){
  const avg=totalAttempts?Math.round(histories.reduce((sum,x)=>sum+x.attempts.reduce((s,a)=>s+Number(a.percent||0),0),0)/totalAttempts):0;
  const latest=histories.flatMap(x=>x.attempts).sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
  const admin=currentUser(),adminHasRecovery=!!(admin?.recoveryHash&&admin?.recoverySalt);
- const rows=histories.map(({user,attempts})=>{const average=attempts.length?Math.round(attempts.reduce((sum,a)=>sum+Number(a.percent||0),0)/attempts.length):0,best=attempts.length?Math.max(...attempts.map(a=>Number(a.percent||0))):null,last=attempts[0],isSelf=user.id===admin?.id;return `<tr><td><span class="td-main">${esc(user.name||user.nickname||user.username)}</span><span class="td-sub">${esc(user.nickname||user.username)} · ${esc(user.username)}</span></td><td>${user.createdAt?new Date(user.createdAt).toLocaleDateString('pt-BR'):'—'}</td><td><span class="pill ${user.role==='admin'?'blue':'green'}">${user.role==='admin'?'Administrador':'Usuário normal'}</span></td><td class="numeric">${num(attempts.length)}</td><td class="numeric">${attempts.length?average+'%':'—'}</td><td class="numeric">${best===null?'—':best+'%'}</td><td>${last?`${last.percent}% · ${new Date(last.date).toLocaleDateString('pt-BR')}`:'Sem simulado'}</td><td><div class="inline-actions"><button class="btn tiny" data-team-performance="${esc(user.id)}">Desempenho</button>${isSelf?'<span class="micro">Conta atual</span>':`<button class="btn tiny ${user.role==='admin'?'':'soft'}" data-team-role="${esc(user.id)}" data-next-role="${user.role==='admin'?'analyst':'admin'}">${user.role==='admin'?'Tornar usuário':'Promover admin'}</button><button class="btn tiny soft" data-team-reset="${esc(user.id)}">Alterar senha</button><button class="btn tiny danger" data-team-delete="${esc(user.id)}">Excluir</button>`}</div></td></tr>`}).join('');
+ const rows=histories.map(({user,attempts})=>{const average=attempts.length?Math.round(attempts.reduce((sum,a)=>sum+Number(a.percent||0),0)/attempts.length):0,best=attempts.length?Math.max(...attempts.map(a=>Number(a.percent||0))):null,last=attempts[0],isSelf=user.id===admin?.id;return `<tr><td><span class="td-main">${esc(user.name||user.nickname||user.username)}</span><span class="td-sub">${esc(user.nickname||user.username)} · ${esc(user.username)}${user.email?' · '+esc(user.email):''}</span></td><td>${user.createdAt?new Date(user.createdAt).toLocaleDateString('pt-BR'):'—'}</td><td><span class="pill ${user.role==='admin'?'blue':'green'}">${user.role==='admin'?'Administrador':'Usuário normal'}</span></td><td class="numeric">${num(attempts.length)}</td><td class="numeric">${attempts.length?average+'%':'—'}</td><td class="numeric">${best===null?'—':best+'%'}</td><td>${last?`${last.percent}% · ${new Date(last.date).toLocaleDateString('pt-BR')}`:'Sem simulado'}</td><td><div class="inline-actions"><button class="btn tiny" data-team-performance="${esc(user.id)}">Desempenho</button>${isSelf?'<span class="micro">Conta atual</span>':`<button class="btn tiny ${user.role==='admin'?'':'soft'}" data-team-role="${esc(user.id)}" data-next-role="${user.role==='admin'?'analyst':'admin'}">${user.role==='admin'?'Tornar usuário':'Promover admin'}</button><button class="btn tiny soft" data-team-reset="${esc(user.id)}">Alterar senha</button><button class="btn tiny danger" data-team-delete="${esc(user.id)}">Excluir</button>`}</div></td></tr>`}).join('');
  return pageHead('Gestão de acessos e resultados','Equipe','Adicione usuários, defina permissões, acompanhe o treinamento e gerencie as contas deste navegador.','<button class="btn" id="exportTeamBtn">↓ Exportar equipe CSV</button><button class="btn primary" id="addTeamUserBtn">＋ Adicionar usuário</button>')+
  `<div class="grid stats"><div class="stat"><div class="stat-label">Contas cadastradas</div><div class="stat-value">${num(users.length)}</div><div class="stat-foot">Usuários e administradores</div></div><div class="stat"><div class="stat-label">Simulados registrados</div><div class="stat-value">${num(totalAttempts)}</div><div class="stat-foot">Associados às contas listadas</div></div><div class="stat"><div class="stat-label">Média geral</div><div class="stat-value">${totalAttempts?avg+'%':'—'}</div><div class="stat-foot">Média dos resultados registrados</div></div><div class="stat"><div class="stat-label">Último treinamento</div><div class="stat-value" style="font-size:17px">${latest?new Date(latest.date).toLocaleDateString('pt-BR'):'—'}</div><div class="stat-foot">${latest?esc(latest.analyst):'Nenhum resultado ainda'}</div></div></div>
  <section class="panel"><div class="panel-head"><div><h3 class="panel-title">Cadastros e permissões</h3><div class="panel-sub">Administradores acessam todas as abas; usuários normais acessam o treinamento. A conta principal do sistema é protegida e não aparece nesta lista.</div></div></div><div class="table-wrap"><table><thead><tr><th>Nome / usuário</th><th>Cadastro</th><th>Acesso</th><th>Simulados</th><th>Média</th><th>Melhor</th><th>Último resultado</th><th>Ações</th></tr></thead><tbody>${rows||'<tr><td colspan="8"><div class="empty"><div class="empty-title">Nenhuma conta adicional cadastrada</div><div class="empty-text">Use “Adicionar usuário” para criar uma conta normal ou administrativa.</div></div></td></tr>'}</tbody></table></div></section>
@@ -1925,12 +2003,12 @@ function changeTeamRole(userId,nextRole){
 function showTeamPerformance(userId){const user=state.auth.users.find(u=>u.id===userId);if(!user)return;const attempts=teamAttemptsFor(user),rows=attempts.map(a=>`<tr><td>${new Date(a.date).toLocaleString('pt-BR')}</td><td>${a.correct}/${a.total}</td><td class="numeric">${a.percent}%</td><td>${fmtSeconds(a.seconds)}</td><td><button class="btn tiny" data-review-attempt="${esc(a.id)}">Revisar</button></td></tr>`).join('');openModal(`Desempenho · ${esc(user.name||user.username)}`,`<div class="grid stats" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div class="stat"><div class="stat-label">Simulados</div><div class="stat-value">${attempts.length}</div></div><div class="stat"><div class="stat-label">Média</div><div class="stat-value">${attempts.length?Math.round(attempts.reduce((s,a)=>s+a.percent,0)/attempts.length)+'%':'—'}</div></div><div class="stat"><div class="stat-label">Melhor</div><div class="stat-value">${attempts.length?Math.max(...attempts.map(a=>a.percent))+'%':'—'}</div></div></div><div class="table-wrap"><table><thead><tr><th>Data</th><th>Acertos</th><th>Desempenho</th><th>Tempo</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="5">Nenhum simulado registrado para este usuário.</td></tr>'}</tbody></table></div>`);
  document.querySelectorAll('#modal [data-review-attempt]').forEach(b=>b.addEventListener('click',()=>{const a=state.attempts.find(x=>x.id===b.dataset.reviewAttempt);if(a){document.getElementById('modal').close();quizResult=a;activeTab='treinamento';render()}}));
 }
-function openTeamResetPassword(userId){const user=state.auth.users.find(u=>u.id===userId);if(!isAdmin()||!user||user.builtIn||user.id===currentUser()?.id)return;openModal(`Redefinir senha · ${esc(user.name||user.username)}`,`<form id="teamResetPasswordForm"><div class="form-field"><label>Nova senha (mínimo de 6 caracteres)</label><input class="field" name="password" type="password" minlength="6" required autocomplete="new-password"></div><div class="form-field" style="margin-top:10px"><label>Confirmar nova senha</label><input class="field" name="confirm" type="password" minlength="6" required autocomplete="new-password"></div><div id="teamResetError" class="login-error" aria-live="polite"></div><div class="helper">Uma nova chave de recuperação também será criada. Entregue a chave ao analista por um canal privado.</div></form>`,`<button type="button" class="btn" id="cancelTeamReset">Cancelar</button><button type="button" class="btn primary" id="confirmTeamReset">Salvar nova senha</button>`);
+function openTeamResetPassword(userId){const user=state.auth.users.find(u=>u.id===userId);if(!isAdmin()||!user||user.builtIn||user.id===currentUser()?.id)return;if(user.authProvider==='firebase'&&user.email){openModal(`Redefinir senha · ${esc(user.name||user.username)}`,`<p>Esta conta usa Firebase Authentication.</p><p>Será enviado um link seguro de redefinição para <strong>${esc(user.email)}</strong>. O administrador não define nem visualiza a nova senha.</p><div id="teamFirebaseResetError" class="login-error" aria-live="polite"></div>`,`<button type="button" class="btn" id="cancelTeamReset">Cancelar</button><button type="button" class="btn primary" id="sendTeamFirebaseReset">Enviar link</button>`);document.getElementById('cancelTeamReset')?.addEventListener('click',()=>document.getElementById('modal').close());document.getElementById('sendTeamFirebaseReset')?.addEventListener('click',async()=>{const button=document.getElementById('sendTeamFirebaseReset'),err=document.getElementById('teamFirebaseResetError');button.disabled=true;try{const api=await waitForFirebaseAuth();await api.sendPasswordResetEmail(user.email);document.getElementById('modal').close();toast('Link de redefinição enviado para '+user.email+'.')}catch(e){err.textContent=firebaseAuthErrorMessage(e);button.disabled=false;}});return;}openModal(`Redefinir senha · ${esc(user.name||user.username)}`,`<form id="teamResetPasswordForm"><div class="form-field"><label>Nova senha (mínimo de 6 caracteres)</label><input class="field" name="password" type="password" minlength="6" required autocomplete="new-password"></div><div class="form-field" style="margin-top:10px"><label>Confirmar nova senha</label><input class="field" name="confirm" type="password" minlength="6" required autocomplete="new-password"></div><div id="teamResetError" class="login-error" aria-live="polite"></div><div class="helper">Uma nova chave de recuperação também será criada. Entregue a chave ao analista por um canal privado.</div></form>`,`<button type="button" class="btn" id="cancelTeamReset">Cancelar</button><button type="button" class="btn primary" id="confirmTeamReset">Salvar nova senha</button>`);
  document.getElementById('cancelTeamReset')?.addEventListener('click',()=>document.getElementById('modal').close());
  document.getElementById('confirmTeamReset')?.addEventListener('click',()=>{const form=document.getElementById('teamResetPasswordForm');if(!form.reportValidity())return;const data=Object.fromEntries(new FormData(form).entries());if(data.password!==data.confirm){document.getElementById('teamResetError').textContent='As senhas não coincidem.';return;}setUserPassword(user,data.password);const recoveryCode=issueRecoveryCode(user);saveState();document.getElementById('modal').close();render();openModal('Senha redefinida',`<p>A senha de <strong>${esc(user.name||user.username)}</strong> foi atualizada.</p><div class="form-field"><label>Novo código de recuperação (entregue ao analista)</label><input class="field" id="teamRecoveryCodeValue" readonly value="${esc(recoveryCode)}"></div><p class="helper">O código anterior deixou de funcionar. Este será exibido somente agora.</p>`,`<button type="button" class="btn" id="copyTeamRecoveryCode">Copiar código</button><button type="button" class="btn primary" id="closeTeamRecoveryCode">Concluir</button>`);document.getElementById('copyTeamRecoveryCode')?.addEventListener('click',()=>navigator.clipboard?.writeText(recoveryCode).then(()=>toast('Código copiado.')).catch(()=>toast('Selecione e copie o código manualmente.')));document.getElementById('closeTeamRecoveryCode')?.addEventListener('click',()=>{document.getElementById('modal').close();render()})});
 }
 function deleteTeamUser(userId){if(!isAdmin())return;const user=state.auth.users.find(u=>u.id===userId);if(!user||user.builtIn||user.id===currentUser()?.id)return;const linked=teamAttemptsFor(user),count=linked.length,linkedIds=new Set(linked.map(a=>a.id));if(!confirm(`Excluir o cadastro de ${user.name||user.username}? ${count} registro(s) de treinamento associados também serão removidos. Esta ação não pode ser desfeita.`))return;const previousUsers=state.auth.users,previousAttempts=state.attempts;state.auth.users=state.auth.users.filter(u=>u.id!==userId);state.attempts=(state.attempts||[]).filter(a=>!linkedIds.has(a.id));if(!saveState()){state.auth.users=previousUsers;state.attempts=previousAttempts;return;}render();toast('Cadastro e histórico vinculado excluídos.')}
-function exportTeamCsv(){const users=(state.auth.users||[]).filter(u=>!u.builtIn);const rows=[['Nome','Apelido','Usuário','Permissão','Cadastro','Simulados','Média (%)','Melhor (%)','Último resultado'],...users.map(u=>{const a=teamAttemptsFor(u),avg=a.length?Math.round(a.reduce((s,x)=>s+x.percent,0)/a.length):'';return [u.name,u.nickname,u.username,u.role==='admin'?'Administrador':'Usuário normal',u.createdAt||'',a.length,avg,a.length?Math.max(...a.map(x=>x.percent)):'',a[0]?`${a[0].percent}% · ${new Date(a[0].date).toLocaleDateString('pt-BR')}`:'']})];exportCsv('equipe-central-analise.csv',rows)}
+function exportTeamCsv(){const users=(state.auth.users||[]).filter(u=>!u.builtIn);const rows=[['Nome','Apelido','Usuário','E-mail','Permissão','Cadastro','Simulados','Média (%)','Melhor (%)','Último resultado'],...users.map(u=>{const a=teamAttemptsFor(u),avg=a.length?Math.round(a.reduce((s,x)=>s+x.percent,0)/a.length):'';return [u.name,u.nickname,u.username,u.email||'',u.role==='admin'?'Administrador':'Usuário normal',u.createdAt||'',a.length,avg,a.length?Math.max(...a.map(x=>x.percent)):'',a[0]?`${a[0].percent}% · ${new Date(a[0].date).toLocaleDateString('pt-BR')}`:'']})];exportCsv('equipe-central-analise.csv',rows)}
 
 function renderKnowledgeBasePage(){
  if(!isAdmin())return pageHead('Acesso restrito','Base de dados','Somente administradores podem gerenciar fontes permanentes do CAC.');
@@ -2011,18 +2089,18 @@ function bindPageEvents(){
  document.querySelectorAll('[data-team-delete]').forEach(b=>b.addEventListener('click',()=>deleteTeamUser(b.dataset.teamDelete)));
  document.getElementById('issueAdminRecoveryBtn')?.addEventListener('click',()=>{const user=currentUser();if(!user||!isAdmin())return;const code=issueRecoveryCode(user);saveState();render();openModal('Código do administrador',`<p>Guarde este código em um local seguro. Ele será exibido somente agora.</p><div class="form-field"><label>Código de recuperação</label><input class="field" id="adminRecoveryCodeValue" readonly value="${esc(code)}"></div>`,'<button type="button" class="btn" id="copyAdminRecoveryCode">Copiar código</button><button type="button" class="btn primary" id="closeAdminRecoveryCode">Concluir</button>');document.getElementById('copyAdminRecoveryCode')?.addEventListener('click',()=>navigator.clipboard?.writeText(code).then(()=>toast('Código copiado.')).catch(()=>toast('Selecione e copie o código manualmente.')));document.getElementById('closeAdminRecoveryCode')?.addEventListener('click',()=>document.getElementById('modal').close())});
 }
-document.querySelectorAll('.nav-btn').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.tab)));document.getElementById('themeToggle').addEventListener('click',()=>setTheme(state.theme==='dark'?'light':'dark'));document.getElementById('editionSelect').addEventListener('change',e=>{if(!isAdmin())return;state.activeEditionId=e.target.value;saveState();render();toast('Edital alterado.')});document.getElementById('logoutBtn').addEventListener('click',logoutUser);document.getElementById('showLoginTab').addEventListener('click',()=>toggleAuthForm('login'));document.getElementById('showRegisterTab').addEventListener('click',()=>toggleAuthForm('register'));document.getElementById('forgotPasswordLink').addEventListener('click',showRecoveryScreen);document.getElementById('backToLoginFromRecovery').addEventListener('click',showLoginScreen);document.getElementById('backToAppFromPassword').addEventListener('click',()=>{screenMode='app';render()});document.getElementById('loginForm').addEventListener('submit',ev=>{ev.preventDefault();const username=document.getElementById('loginUsername').value,password=document.getElementById('loginPassword').value;if(!loginUser(username,password))document.getElementById('loginError').textContent='Usuário ou senha inválidos.'});document.getElementById('registerForm').addEventListener('submit',ev=>{ev.preventDefault();const data=Object.fromEntries(new FormData(ev.currentTarget).entries());try{const result=registerAnalyst(data);ev.currentTarget.reset();toggleAuthForm('login');document.getElementById('loginUsername').value=data.username;document.getElementById('loginError').textContent='Acesso criado. Entre com seu usuário e senha.';showRecoveryCodeNotice('Guarde o código de recuperação deste cadastro. Ele não será exibido novamente.',result.recoveryCode)}catch(err){document.getElementById('registerError').textContent=err.message}});
+document.querySelectorAll('.nav-btn').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.tab)));document.getElementById('themeToggle').addEventListener('click',()=>setTheme(state.theme==='dark'?'light':'dark'));document.getElementById('editionSelect').addEventListener('change',e=>{if(!isAdmin())return;state.activeEditionId=e.target.value;saveState();render();toast('Edital alterado.')});document.getElementById('logoutBtn').addEventListener('click',logoutUser);document.getElementById('showLoginTab').addEventListener('click',()=>toggleAuthForm('login'));document.getElementById('showRegisterTab').addEventListener('click',()=>toggleAuthForm('register'));document.getElementById('forgotPasswordLink').addEventListener('click',showRecoveryScreen);document.getElementById('backToLoginFromRecovery').addEventListener('click',showLoginScreen);document.getElementById('backToAppFromPassword').addEventListener('click',()=>{screenMode='app';render()});
+document.getElementById('loginForm').addEventListener('submit',async ev=>{ev.preventDefault();const identifier=document.getElementById('loginUsername').value.trim(),password=document.getElementById('loginPassword').value,error=document.getElementById('loginError'),button=ev.currentTarget.querySelector('button[type="submit"]');error.textContent='';button.disabled=true;try{if(identifier.includes('@')){const api=await waitForFirebaseAuth();const firebaseUser=await api.signInEmail(identifier,password);loginUserFromFirebase(firebaseUser);}else if(!loginUser(identifier,password)){error.textContent='Usuário ou senha inválidos. Para contas novas, informe o e-mail cadastrado.';}}catch(err){error.textContent=firebaseAuthErrorMessage(err);}finally{button.disabled=false;}});
+document.getElementById('registerForm').addEventListener('submit',async ev=>{ev.preventDefault();const data=Object.fromEntries(new FormData(ev.currentTarget).entries()),error=document.getElementById('registerError'),button=ev.currentTarget.querySelector('button[type="submit"]');error.textContent='';if(!/^\S+@\S+\.\S+$/.test(String(data.email||'').trim())){error.textContent='Informe um e-mail válido.';return;}if(String(data.password||'').length<6){error.textContent='A senha precisa ter pelo menos 6 caracteres.';return;}button.disabled=true;let api=null,firebaseUser=null;try{api=await waitForFirebaseAuth();firebaseUser=await api.createEmailAccount(data.email,data.password,data.name);try{registerAnalyst({...data,firebaseUid:firebaseUser.uid});}catch(profileError){await api.deleteCurrentUser().catch(()=>{});throw profileError;}ev.currentTarget.reset();toast('Conta criada e autenticada pelo Firebase.');}catch(err){error.textContent=firebaseAuthErrorMessage(err);}finally{button.disabled=false;}});
+document.getElementById('firebasePasswordResetForm').addEventListener('submit',async ev=>{ev.preventDefault();const email=document.getElementById('firebaseResetEmail').value.trim(),error=document.getElementById('firebaseResetError'),button=ev.currentTarget.querySelector('button[type="submit"]');error.textContent='';error.classList.remove('auth-status');button.disabled=true;try{const api=await waitForFirebaseAuth();await api.sendPasswordResetEmail(email);ev.currentTarget.reset();error.textContent='Se houver uma conta Firebase para este e-mail, o link de redefinição será enviado. Verifique também o spam.';error.classList.add('auth-status');}catch(err){error.textContent=firebaseAuthErrorMessage(err);}finally{button.disabled=false;}});
 document.getElementById('forgotPasswordForm').addEventListener('submit',ev=>{ev.preventDefault();const data=Object.fromEntries(new FormData(ev.currentTarget).entries());const err=document.getElementById('forgotPasswordError');err.textContent='';if(data.newPassword!==data.confirmPassword){err.textContent='As senhas não coincidem.';return}try{const result=recoverAccount(data.username,data.recoveryCode,data.newPassword);ev.currentTarget.reset();document.getElementById('loginUsername').value=data.username;showLoginScreen();document.getElementById('loginError').textContent='Senha redefinida. Entre com sua nova senha.';showRecoveryCodeNotice('Senha redefinida. Guarde o novo código de recuperação.',result.recoveryCode)}catch(error){err.textContent=error.message}});
-document.getElementById('changePasswordForm').addEventListener('submit',ev=>{ev.preventDefault();const data=Object.fromEntries(new FormData(ev.currentTarget).entries()),user=currentUser(),err=document.getElementById('changePasswordError');err.textContent='';if(!user||user.passwordHash!==localPasswordHash(data.currentPassword,user.salt)){err.textContent='A senha atual está incorreta.';return}if(data.newPassword!==data.confirmPassword){err.textContent='As senhas novas não coincidem.';return}if(data.newPassword.length<6){err.textContent='A nova senha precisa ter pelo menos 6 caracteres.';return}setUserPassword(user,data.newPassword);saveState();ev.currentTarget.reset();screenMode='app';render();toast('Senha alterada com sucesso.')});
+document.getElementById('changePasswordForm').addEventListener('submit',async ev=>{ev.preventDefault();const data=Object.fromEntries(new FormData(ev.currentTarget).entries()),user=currentUser(),err=document.getElementById('changePasswordError'),button=ev.currentTarget.querySelector('button[type="submit"]');err.textContent='';if(!user){err.textContent='Sessão não encontrada.';return}if(data.newPassword!==data.confirmPassword){err.textContent='As senhas novas não coincidem.';return}if(data.newPassword.length<6){err.textContent='A nova senha precisa ter pelo menos 6 caracteres.';return}button.disabled=true;try{if(user.authProvider==='firebase'){const api=await waitForFirebaseAuth();await api.changePassword(user.email,data.currentPassword,data.newPassword);}else{if(user.passwordHash!==localPasswordHash(data.currentPassword,user.salt)){err.textContent='A senha atual está incorreta.';return;}setUserPassword(user,data.newPassword);if(!saveState())throw new Error('Não foi possível salvar a alteração local.');}ev.currentTarget.reset();screenMode='app';render();toast('Senha alterada com sucesso.');}catch(error){err.textContent=user.authProvider==='firebase'?firebaseAuthErrorMessage(error):error.message;}finally{button.disabled=false;}});
 document.addEventListener('click',ev=>{const button=ev.target.closest('[data-copy-recovery]');if(!button)return;const input=document.getElementById('visibleRecoveryCode');if(!input)return;input.select();navigator.clipboard?.writeText(input.value).then(()=>toast('Código copiado.')).catch(()=>toast('Selecione e copie o código manualmente.'))});
+window.CACFirebaseReady=new Promise(resolve=>{window.addEventListener('cac-firebase-ready',()=>resolve(window.CACFirebase||null),{once:true})});
 render();
 </script>
-<!-- Firebase: inicialização isolada para não interferir no JavaScript principal da Central. -->
+<!-- Firebase: App, Authentication, Realtime Database e Analytics. -->
 <script type="module">
-  import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-  import { getAnalytics, isSupported } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-analytics.js";
-  import { getDatabase } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
-
   const firebaseConfig = {
     apiKey: "AIzaSyBjvHqfZKuJhV4aZjsbJPdRWcPgYlkCX_o",
     authDomain: "cac-protocol.firebaseapp.com",
@@ -2035,14 +2113,34 @@ render();
   };
 
   try {
-    // Reutiliza a instância padrão caso outra parte do site a tenha inicializado.
+    const [appSdk, analyticsSdk, databaseSdk, authSdk] = await Promise.all([
+      import("https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js"),
+      import("https://www.gstatic.com/firebasejs/13.4.0/firebase-analytics.js"),
+      import("https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js"),
+      import("https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js")
+    ]);
+    const { initializeApp, getApps } = appSdk;
+    const { getAnalytics, isSupported } = analyticsSdk;
+    const { getDatabase } = databaseSdk;
+    const {
+      getAuth,
+      createUserWithEmailAndPassword,
+      signInWithEmailAndPassword,
+      sendPasswordResetEmail: sendFirebasePasswordResetEmail,
+      signOut,
+      updateProfile,
+      EmailAuthProvider,
+      reauthenticateWithCredential,
+      updatePassword,
+      deleteUser,
+      onAuthStateChanged
+    } = authSdk;
+
     const defaultApp = getApps().find((item) => item.name === "[DEFAULT]");
     const app = defaultApp || initializeApp(firebaseConfig);
-
-    // Prepara o Realtime Database; nenhum dado do LocalStorage é enviado automaticamente.
     const database = getDatabase(app);
+    const auth = getAuth(app);
 
-    // Analytics só é iniciado em ambientes suportados (por exemplo, não em file://).
     let analytics = null;
     let analyticsStatus = "unsupported";
     try {
@@ -2055,27 +2153,67 @@ render();
       console.warn("Firebase foi inicializado, mas o Analytics não pôde ser ativado:", analyticsError);
     }
 
-    // Ponto de acesso para futuras integrações do site com o Firebase.
     window.CACFirebase = Object.freeze({
       app,
+      auth,
       database,
       analytics,
       analyticsStatus,
       initialized: true,
-      projectId: firebaseConfig.projectId
+      projectId: firebaseConfig.projectId,
+      createEmailAccount: async (email, password, displayName = "") => {
+        const credential = await createUserWithEmailAndPassword(auth, String(email).trim().toLowerCase(), password);
+        try {
+          if (displayName) await updateProfile(credential.user, { displayName: String(displayName).trim() });
+          return credential.user;
+        } catch (profileError) {
+          await deleteUser(credential.user).catch(() => {});
+          throw profileError;
+        }
+      },
+      signInEmail: async (email, password) => {
+        const credential = await signInWithEmailAndPassword(auth, String(email).trim().toLowerCase(), password);
+        return credential.user;
+      },
+      sendPasswordResetEmail: (email) => sendFirebasePasswordResetEmail(auth, String(email).trim().toLowerCase()),
+      signOut: () => signOut(auth),
+      deleteCurrentUser: async () => {
+        if (auth.currentUser) await deleteUser(auth.currentUser);
+      },
+      changePassword: async (email, currentPassword, newPassword) => {
+        let user = auth.currentUser;
+        if (!user) {
+          user = await new Promise((resolve, reject) => {
+            let unsubscribe = () => {};
+            unsubscribe = onAuthStateChanged(auth, (resolvedUser) => {
+              unsubscribe();
+              resolve(resolvedUser);
+            }, (error) => {
+              unsubscribe();
+              reject(error);
+            });
+          });
+        }
+        if (!user) throw new Error("A sessão Firebase expirou. Entre novamente e tente alterar a senha.");
+        const credential = EmailAuthProvider.credential(String(email).trim().toLowerCase(), currentPassword);
+        await reauthenticateWithCredential(user, credential);
+        await updatePassword(user, newPassword);
+      }
     });
 
     window.dispatchEvent(new CustomEvent("cac-firebase-ready", {
-      detail: { initialized: true, analyticsStatus }
+      detail: { initialized: true, analyticsStatus, authEnabled: true }
     }));
-    console.info("Firebase inicializado para a Central de Análise.");
+    console.info("Firebase Authentication, App e Database inicializados para a Central de Análise.");
   } catch (firebaseError) {
-    // Uma falha de rede/configuração do Firebase não deve interromper as abas da aplicação.
     window.CACFirebase = Object.freeze({
       initialized: false,
       analyticsStatus: "unavailable",
       error: firebaseError?.message || String(firebaseError)
     });
+    window.dispatchEvent(new CustomEvent("cac-firebase-ready", {
+      detail: { initialized: false, error: firebaseError?.message || String(firebaseError) }
+    }));
     console.error("Não foi possível inicializar o Firebase:", firebaseError);
   }
 </script>
