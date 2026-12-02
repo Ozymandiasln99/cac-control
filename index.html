@@ -2017,5 +2017,67 @@ document.getElementById('changePasswordForm').addEventListener('submit',ev=>{ev.
 document.addEventListener('click',ev=>{const button=ev.target.closest('[data-copy-recovery]');if(!button)return;const input=document.getElementById('visibleRecoveryCode');if(!input)return;input.select();navigator.clipboard?.writeText(input.value).then(()=>toast('Código copiado.')).catch(()=>toast('Selecione e copie o código manualmente.'))});
 render();
 </script>
+<!-- Firebase: inicialização isolada para não interferir no JavaScript principal da Central. -->
+<script type="module">
+  import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+  import { getAnalytics, isSupported } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-analytics.js";
+  import { getDatabase } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyBjvHqfZKuJhV4aZjsbJPdRWcPgYlkCX_o",
+    authDomain: "cac-protocol.firebaseapp.com",
+    databaseURL: "https://cac-protocol-default-rtdb.firebaseio.com",
+    projectId: "cac-protocol",
+    storageBucket: "cac-protocol.firebasestorage.app",
+    messagingSenderId: "977654206725",
+    appId: "1:977654206725:web:33ae632e414afeca8b276c",
+    measurementId: "G-0H4552RDXS"
+  };
+
+  try {
+    // Reutiliza a instância padrão caso outra parte do site a tenha inicializado.
+    const defaultApp = getApps().find((item) => item.name === "[DEFAULT]");
+    const app = defaultApp || initializeApp(firebaseConfig);
+
+    // Prepara o Realtime Database; nenhum dado do LocalStorage é enviado automaticamente.
+    const database = getDatabase(app);
+
+    // Analytics só é iniciado em ambientes suportados (por exemplo, não em file://).
+    let analytics = null;
+    let analyticsStatus = "unsupported";
+    try {
+      if (await isSupported()) {
+        analytics = getAnalytics(app);
+        analyticsStatus = "active";
+      }
+    } catch (analyticsError) {
+      analyticsStatus = "unavailable";
+      console.warn("Firebase foi inicializado, mas o Analytics não pôde ser ativado:", analyticsError);
+    }
+
+    // Ponto de acesso para futuras integrações do site com o Firebase.
+    window.CACFirebase = Object.freeze({
+      app,
+      database,
+      analytics,
+      analyticsStatus,
+      initialized: true,
+      projectId: firebaseConfig.projectId
+    });
+
+    window.dispatchEvent(new CustomEvent("cac-firebase-ready", {
+      detail: { initialized: true, analyticsStatus }
+    }));
+    console.info("Firebase inicializado para a Central de Análise.");
+  } catch (firebaseError) {
+    // Uma falha de rede/configuração do Firebase não deve interromper as abas da aplicação.
+    window.CACFirebase = Object.freeze({
+      initialized: false,
+      analyticsStatus: "unavailable",
+      error: firebaseError?.message || String(firebaseError)
+    });
+    console.error("Não foi possível inicializar o Firebase:", firebaseError);
+  }
+</script>
 </body>
 </html>
