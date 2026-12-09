@@ -3114,6 +3114,408 @@ window.addEventListener('storage',ev=>{if(ev.key===IDLE_ACTIVITY_KEY&&currentUse
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&currentUser())scheduleIdleLogoutCheck();});
 render();if(currentUser())startIdleLogout(false);
 </script>
+<script>
+/* CAC relational intelligence layer — Central de Análise v1.3.3.
+   Extends the existing deterministic engine without changing authentication,
+   Firestore listeners, schedule, training ranking or checkpoint storage. */
+(function(){
+ 'use strict';
+ const baseAnalyze=window.cacAnalyzeQueryIntent;
+ const baseQuota=window.cacQuotaQuantityAnswer;
+ const baseAnswer=window.answerFromKnowledge;
+ const baseSuite=window.runCacKnowledgeTestSuite;
+ const baseRegression=window.runCacRegressionTests;
+ const baseStudioQuery=window.runCacStudioQuery;
+ const baseStudioPanel=window.renderCacStudioPanel;
+ const baseQaPanel=window.renderCacQaTestPanel;
+
+ const INCOME_KEYS=['ER','ERPCD','ERPPI','ERQ'];
+ const REGULAR_KEYS=['AC','E','EPCD','EQ','EPPI','ER','ERPCD','ERQ','ERPPI'];
+ const norm=s=>normalizeSearch(String(s||'')).replace(/(?<!\d)\.|\.(?!\d)/g,' ').replace(/\s+/g,' ').trim();
+ const phrase=(hay,needle)=>!!norm(needle)&&(` ${norm(hay)} `).includes(` ${norm(needle)} `);
+ const safeArray=x=>Array.isArray(x)?x:[];
+ const displayRows=(rows)=>{
+  const grouped=new Map();
+  safeArray(rows).forEach(row=>{const name=String(row.curso||'Curso não identificado');if(!grouped.has(name))grouped.set(name,[]);grouped.get(name).push(row)});
+  return [...grouped.entries()].map(([name,items])=>({name,items,totals:quotaTotals(items),regular:items.reduce((s,x)=>s+Number(x.vagas||0),0),extra:items.reduce((s,x)=>s+Number(x.pcd||0),0)}));
+ };
+ function relationalCourseScope(query,courses){
+  const n=norm(query),names=[...new Set(safeArray(courses).map(x=>String(x.curso||'').trim()).filter(Boolean))].sort((a,b)=>norm(b).length-norm(a).length);
+  let remaining=` ${n} `,hits=[];
+  // Consume the longest exact course phrase first. Removing it before the next
+  // match allows explicit comparisons such as “Medicina e Medicina Veterinária”.
+  names.forEach(name=>{
+   const needle=` ${norm(name)} `,idx=remaining.indexOf(needle);
+   if(idx>=0){hits.push(name);remaining=remaining.slice(0,idx)+' '.repeat(needle.length)+remaining.slice(idx+needle.length)}
+  });
+  let matchedBy=hits.length?'exact':'none';
+  if(!hits.length){
+   const words=n.split(/\s+/).filter(x=>x.length>=5&&!STOPWORDS.has(x));
+   const fuzzy=names.filter(name=>{
+    const parts=norm(name).split(/\s+/).filter(x=>x.length>2);
+    return parts.length&&parts.every(part=>words.some(w=>w===part||(part.length>=7&&w.length>=7&&cacEditDistance(part,w,1)<=1)))&&parts.some(part=>words.some(w=>w!==part&&part.length>=7&&w.length>=7&&cacEditDistance(part,w,1)<=1));
+   });
+   if(fuzzy.length){hits=[fuzzy.sort((a,b)=>norm(b).length-norm(a).length)[0]];matchedBy='fuzzy-1-edit'}
+  }
+  const places=[...new Set(safeArray(courses).flatMap(x=>[x.campus,x.oferta]).filter(Boolean))];
+  const placeTokens=new Set(places.map(norm));
+  const cueMatch=n.match(/\b(?:no curso(?: de)?|para o curso(?: de)?|curso(?: de)?|em|para)\s+([a-z][a-z]{2,}(?:\s+[a-z][a-z]{2,}){0,3})\b/);
+  let courseMentioned=hits.length>0;
+  if(!courseMentioned&&cueMatch){
+   const candidate=norm(cueMatch[1]).split(/\s+/).filter(Boolean);
+   const first=candidate[0]||'';
+   const stop=['geral','total','edital','ps','renda','rendas','cota','cotas','vaga','vagas','cada','todos','todas','tem','tenho','possui','possuem','existe','existem','mais','menos','quantidade','quantitativo','modalidade','modalidades','por','com','de','andamento','aberto','aberta','publicado','publicada'];
+   if(candidate.length&& !stop.includes(first) && !placeTokens.has(candidate.join(' ')) && !places.some(x=>phrase(cueMatch[1],x)))courseMentioned=true;
+  }
+  return {names:hits,matchedBy,mentioned:courseMentioned};
+ }
+ function relationalIntent(query,coursesOverride=null){
+  const n=norm(query),edition=activeEdition(),courses=Array.isArray(coursesOverride)?coursesOverride:(edition.courses||[]);
+  const scope=relationalCourseScope(query,courses);
+  const places=[...new Set(courses.flatMap(x=>[x.campus,x.oferta]).filter(Boolean))].sort((a,b)=>norm(b).length-norm(a).length);
+  let campus=places.find(x=>phrase(n,x))||'';
+  // Preserve an explicitly requested location even when it is not in the catalog.
+  // An unknown campus must yield a no-match result, never silently widen to all campuses.
+  const asksCampusGrouping=/por campus|cada campus|em cada campus|por local|cada local|por municipio|por cidade/.test(n);
+  if(!campus&&!asksCampusGrouping){
+   const courseAnchors=scope.names.map(name=>({name,index:n.lastIndexOf(norm(name))})).filter(x=>x.index>=0).sort((a,b)=>b.index-a.index);
+   const tail=courseAnchors.length?n.slice(courseAnchors[0].index+norm(courseAnchors[0].name).length):n;
+   const locationMatch=tail.match(/\b(?:no campus(?: de)?|campus(?: de)?|no local(?: de oferta)?|local de oferta|em)\s+([a-z][a-z-]*(?:\s+[a-z][a-z-]*){0,2})\b/);
+   if(locationMatch){
+    const candidate=normalizeSearch(locationMatch[1]).trim();
+    const stopLocation=['renda','rendas','cota','cotas','vaga','vagas','baixa renda','cada','cada campus','cada local','todos','todas','todos campus','todos os campus','integral','matutino','matutina','vespertino','noturno','noite','manha','curso','candidato','candidata','modalidade','modalidades'];
+    if(candidate&&!stopLocation.includes(candidate))campus=locationMatch[1].trim().replace(/\s+/g,' ');
+   }
+  }
+  let turn='';
+  if(/\b(?:integral)\b/.test(n))turn='integral';
+  else if(/\b(?:matutino|matutina|manha)\b/.test(n))turn='matutino';
+  else if(/\b(?:vespertino|tarde)\b/.test(n))turn='vespertino';
+  else if(/\b(?:noturno|noite)\b/.test(n))turn='noturno';
+  const explicitKeys=[];
+  ['ERPCD','ERPPI','ERQ','EPCD','EPPI','EQ','PCDA','AC','ER'].forEach(k=>{if(new RegExp(`\\b${k.toLowerCase()}\\b`).test(n))explicitKeys.push(k)});
+  const incomeWord=/\b(?:renda|rendas|rendimento|rendimentos|baixa renda|baixa-renda|socioeconomica|socioeconomico|hipossuficiencia)\b/.test(n);
+  const pcd=/\b(?:pcd|deficiencia|deficiente|deficientes)\b/.test(n);
+  const ppi=/\b(?:ppi|preta|preto|parda|pardo|negra|negro|indigena|indigenas)\b/.test(n);
+  const quil=/\b(?:quilombola|quilombolas|quilombo)\b/.test(n);
+  const income=incomeWord||explicitKeys.some(k=>INCOME_KEYS.includes(k));
+  let quotaKeys=explicitKeys.slice();
+  if(income&&/sem\s+pcda/.test(n))quotaKeys=quotaKeys.filter(k=>k!=='PCDA');
+  if(!quotaKeys.length){
+   if(income){if(pcd)quotaKeys=['ERPCD'];else if(ppi)quotaKeys=['ERPPI'];else if(quil)quotaKeys=['ERQ'];}
+   else if(pcd)quotaKeys=['EPCD'];
+   else if(ppi)quotaKeys=['EPPI'];
+   else if(quil)quotaKeys=['EQ'];
+   else if(/ampla concorrencia|livre concorrencia/.test(n))quotaKeys=['AC'];
+   else if(/cota escola|cota escolar|escola publica|rede publica|grupo escola/.test(n))quotaKeys=['E'];
+  }
+  const asksQuantity=/(quant|quanto|numero|total|soma|somar|calcule|calcular|contagem|quantitativo|mostr|liste|listar|exib|informe|apresente|me diga|me passe|me mostra|distribu|ranking|rank|compare|comparar|maior|menor|mais\s+(?:vagas|cotas|cursos|ofertas|quantidades?)|menos\s+(?:vagas|cotas|cursos|ofertas)|quem tem mais|qual curso tem mais|por curso|por campus|em cada curso|cada curso|quantas ofertas|quantos cursos|quantas vagas|quantos alunos)/.test(n);
+  const hasQuota=income||quotaKeys.length>0||/\b(?:cota|cotas|cotista|cotistas|vaga|vagas|reserva|reservadas|modalidade|grupo de vagas)\b/.test(n);
+  const definitionOnly=/(o que e|significa|conceito|quem pode|requisito|elegibilidade|como funciona|explique|defina)/.test(n)&&!asksQuantity;
+  const asksCourseCount=/(quantos cursos|numero de cursos|total de cursos|quantidade de cursos|cursos existem|cursos tem|quais cursos|liste os cursos|listar cursos)/.test(n);
+  const asksOfferCount=/(quantas ofertas|numero de ofertas|total de ofertas|quantidade de ofertas)/.test(n);
+  const asksByCourse=/(por curso|cada curso|curso a curso|todos os cursos|todas as ofertas|ranking de cursos|maiores? quantidades? por curso|mais vagas por curso)/.test(n);
+  const asksByCampus=/(por campus|cada campus|por local|por municipio|por cidade)/.test(n);
+  const asksRanking=/(ranking|rank|maior quantidade|maior numero|maior quantitativo|maior volume|maior total|mais vagas|mais cotas|menor quantidade|menor numero|top\s*\d*|qual curso (?:tem|possui|apresenta) .*?(?:mais|maior))/.test(n);
+  const compare=/(compare|comparar|comparacao|diferenca entre|versus|\bvs\b)/.test(n)&&scope.names.length>1;
+  let primaryIntent='general';
+  if(hasQuota&&asksQuantity&&!definitionOnly)primaryIntent='quota-quantity';
+  else if(asksQuantity&&(scope.names.length||scope.mentioned||asksCourseCount||asksOfferCount||/\b(?:curso|cursos|oferta|ofertas|campus|turno)\b/.test(n)))primaryIntent='course-inventory';
+  else if(hasQuota)primaryIntent='quota-definition';
+  else if(/cronograma|calendario|agenda|atividade|prazo|data/.test(n))primaryIntent='schedule';
+  else if(/dashboard|painel|indicador|organizacao|avaliador|analista|discente|produtividade/.test(n))primaryIntent='organization';
+  else if(/document|comprovante|extrato|arquivo/.test(n))primaryIntent='documents';
+  else if(/ciac|ceps|coc|portaria|edital|inscricao|habilitacao/.test(n))primaryIntent='normative';
+  return {primaryIntent,normalized:n,courseNames:scope.names,courseMatchedBy:scope.matchedBy,courseMentioned:scope.mentioned,campus,turn,quotaKeys,income,asksQuantity,hasQuota,definitionOnly,asksCourseCount,asksOfferCount,asksByCourse,asksByCampus,asksRanking,compare};
+ }
+ window.cacAnalyzeQueryIntent=relationalIntent;
+
+ function calculateRows(query,plan){
+  const edition=activeEdition(),merged=mergeCourseCatalog(edition.courses||[],edition.quotaTable||[]);
+  let rows=merged.slice();
+  if(plan.courseNames?.length)rows=rows.filter(x=>plan.courseNames.some(name=>norm(name)===norm(x.curso)));
+  else if(plan.courseMentioned)return {rows:[],merged,unknownCourse:true};
+  if(plan.campus)rows=rows.filter(x=>norm(x.campus)===norm(plan.campus)||norm(x.oferta)===norm(plan.campus));
+  if(plan.turn)rows=rows.filter(x=>norm(x.turno)===norm(plan.turn));
+  return {rows,merged,unknownCourse:false};
+ }
+ function resultText(answer){return norm([answer?.title,answer?.intro,...safeArray(answer?.sections).flatMap(s=>[s.heading,...safeArray(s.paragraphs),...safeArray(s.items)]),answer?.note].filter(Boolean).join(' '));}
+ function makeUnknownScopeAnswer(plan){
+  const asked=plan.courseMentioned?'curso':'filtro';
+  return cacMake('Não consegui identificar o curso informado',`Entendi que você pediu um quantitativo com filtro de ${asked}, mas não consegui relacioná-lo com segurança ao catálogo da edição ativa. Não vou substituir sua pergunta por um total geral.`,[{heading:'Como prosseguir',items:['Confira o nome do curso no Anexo III.','Informe também campus/local ou turno, caso queira restringir a oferta.','Você pode perguntar “quais cursos estão cadastrados?” para consultar o catálogo.']}],'Consulta interrompida para evitar um quantitativo geral incorreto.',[{section:'Anexo III — Quadro de Ofertas',detail:'Catálogo relacional da edição ativa'}],{confidence:.2,unresolved:true,suggestions:['Quais cursos estão cadastrados no PS UFPA 2027?','Quantas vagas de renda existem em Medicina?','Mostre os cursos por campus.']});
+ }
+ function quotaScopeRows(plan,rows){
+  const keys=(plan.quotaKeys||[]).filter(k=>REGULAR_KEYS.includes(k)||k==='PCDA');
+  const useIncome=!!plan.income&&!keys.length;
+  const chosen=keys.length?keys:(useIncome?INCOME_KEYS:REGULAR_KEYS);
+  const totals=quotaTotals(rows);
+  return {keys:chosen,useIncome,totals,total:chosen.reduce((s,k)=>s+Number(totals.total[k]||0),0),incomeTotal:INCOME_KEYS.reduce((s,k)=>s+Number(totals.total[k]||0),0)};
+ }
+ function buildQuotaRanking(query,plan,rows){
+  const scope=quotaScopeRows(plan,rows),income=scope.useIncome,keys=income?INCOME_KEYS:scope.keys.filter(k=>k!=='PCDA');
+  const byCourse=displayRows(rows).map(x=>({name:x.name,value:keys.reduce((s,k)=>s+Number(x.totals.total[k]||0),0),details:keys.map(k=>`${k}: ${num(x.totals.total[k]||0)}`)}));
+  const byCampus=new Map();rows.forEach(x=>{const k=String(x.campus||x.oferta||'Local não informado');if(!byCampus.has(k))byCampus.set(k,[]);byCampus.get(k).push(x)});
+  const grouped=plan.asksByCampus?[...byCampus.entries()].map(([name,items])=>({name,value:quotaScopeRows(plan,items).total})):byCourse;
+  grouped.sort((a,b)=>b.value-a.value||a.name.localeCompare(b.name,'pt-BR'));
+  const limited=grouped.slice(0,plan.asksRanking?20:grouped.length);
+  const heading=plan.asksByCampus?'Quantitativo por campus/local':'Quantitativo por curso';
+  return cacMake(income?'Ranking de cotas de renda':`Ranking das modalidades ${keys.join(' + ')}`,`A consulta agrupou ${num(grouped.length)} ${plan.asksByCampus?'campus/local(is)':'curso(s)'} e ordenou do maior para o menor quantitativo. O filtro de renda soma ER + ERPCD + ERPPI + ERQ.`,[
+   {heading,items:limited.map((x,i)=>`${i+1}. ${x.name}: ${num(x.value)} vaga(s)${x.details?` · ${x.details.join(' · ')}`:''}`)}
+  ],'Os totais são calculados após consolidar as entradas de cada curso. Vagas adicionais PCDA não são somadas às cotas regulares.',[{section:'Anexo II — Distribuição por grupos de vagas',detail:'Matriz de cotas'},{section:'Anexo III — Quadro de Ofertas',detail:'Cursos, campus e turnos'}],{confidence:.98,suggestions:['Quantas cotas de renda tem Medicina?','Mostre todas as cotas em cada curso.','Compare Medicina e Direito.']});
+ }
+ function buildCourseComparison(query,plan,rows){
+  const grouped=displayRows(rows),incomeKeys=INCOME_KEYS;
+  const items=grouped.map(x=>{const income=incomeKeys.reduce((s,k)=>s+Number(x.totals.total[k]||0),0);return `${x.name}: ${num(x.regular)} vagas regulares · ${num(income)} cotas de renda · ${num(x.extra)} vagas adicionais PCDA.`});
+  return cacMake('Comparação entre cursos',`Comparei somente os cursos identificados na pergunta: ${plan.courseNames.join(' e ')}.`,[{heading:'Resultados por curso',items}],`As cotas de renda são ER + ERPCD + ERPPI + ERQ. PCDA é apresentada à parte.`,[{section:'Anexo II e Anexo III do edital ativo',detail:'Quantitativos consolidados por curso'}],{confidence:.99});
+ }
+ function relationalQueryAnswer(query,providedPlan=null){
+  const edition=activeEdition(),plan=providedPlan||relationalIntent(query,edition.courses||[]),n=plan.normalized||norm(query);
+  if(!isUfpa2027Edition(edition)||!Array.isArray(edition.courses)||!edition.courses.length)return null;
+  const {rows,merged,unknownCourse}=calculateRows(query,plan);
+  if(unknownCourse)return makeUnknownScopeAnswer(plan);
+  if(!rows.length&& (plan.courseNames?.length||plan.campus||plan.turn)){
+   return cacMake('Nenhuma oferta corresponde aos filtros',`Não encontrei oferta para ${[...(plan.courseNames||[]),plan.campus,plan.turn].filter(Boolean).join(' · ')}. Não substituí os filtros por dados gerais.`,[{heading:'Verifique os filtros',items:['Confirme o nome do curso no catálogo.','Confira campus/local e turno.','Remova um filtro por vez para ampliar a consulta.']}],'Nenhum registro foi somado.',[{section:'Anexo III — Quadro de Ofertas',detail:'Filtros aplicados'}],{confidence:.25,unresolved:true,suggestions:['Quais cursos estão cadastrados?','Mostre os cursos por campus.']});
+  }
+  if(plan.primaryIntent==='quota-quantity'){
+   if(plan.asksCourseCount){
+    const selected=displayRows(rows).filter(x=>quotaScopeRows(plan,x.items).total>0);
+    return cacMake('Cursos com vagas na modalidade consultada',`Encontrei ${num(selected.length)} curso(s) com vagas nas ${plan.income?'modalidades de renda':(plan.quotaKeys||[]).join(' + ')}.`,[{heading:'Cursos e quantitativos',items:selected.sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')).map(x=>`${x.name}: ${num(quotaScopeRows(plan,x.items).total)} vaga(s).`)}],`Foram considerados apenas registros com quantitativos cadastrados.`,[{section:'Anexo II e Anexo III',detail:'Cruzamento entre cursos e modalidades de vagas'}],{confidence:.98});
+   }
+   if(plan.compare&&plan.courseNames.length>1)return buildCourseComparison(query,plan,rows);
+   if((plan.asksByCourse||plan.asksByCampus||plan.asksRanking)&&!plan.courseNames.length)return buildQuotaRanking(query,plan,rows);
+   if(plan.courseNames.length===1&&/(qual modalidade|qual cota|maior cota|mais vagas|modalidade tem mais|cota tem mais)/.test(n)){
+    const scope=quotaScopeRows(plan,rows),keys=scope.keys.filter(k=>k!=='PCDA');const ordered=keys.map(k=>({key:k,value:Number(scope.totals.total[k]||0)})).sort((a,b)=>b.value-a.value);
+    return cacMake(`Modalidades com mais vagas · ${plan.courseNames[0]}`,'Ordenei as modalidades do curso pelo quantitativo disponível.',[{heading:'Ranking por modalidade',items:ordered.map((x,i)=>`${i+1}. ${x.key}: ${num(x.value)} vaga(s).`)}],`PCDA é adicional e não foi misturada às cotas regulares.`,[{section:'Anexo II — Distribuição por grupos de vagas',detail:'Modalidades do curso'}],{confidence:.99});
+   }
+   const answer=baseQuota(query,{...plan,primaryIntent:'quota-quantity'});
+   if(answer&&plan.courseNames.length>1){
+    const grouped=displayRows(rows),incomeKeys=INCOME_KEYS;
+    answer.sections=answer.sections||[];
+    answer.sections.unshift({heading:'Detalhamento por curso',items:grouped.map(x=>`${x.name}: ${num(plan.income?incomeKeys.reduce((s,k)=>s+Number(x.totals.total[k]||0),0):quotaScopeRows(plan,x.items).total)} vaga(s).`)});
+   }
+   return answer;
+  }
+  if(plan.primaryIntent!=='course-inventory')return null;
+  const grouped=displayRows(rows),uniqueCount=grouped.length,offerCount=rows.length;
+  const regular=rows.reduce((s,x)=>s+Number(x.vagas||0),0),pcda=rows.reduce((s,x)=>s+Number(x.pcd||0),0),totals=quotaTotals(rows);
+  const wantsCourseCount=!!plan.asksCourseCount||/(quantos cursos|total de cursos|numero de cursos|quantidade de cursos)/.test(n);
+  const wantsOfferCount=!!plan.asksOfferCount||/(quantas ofertas|total de ofertas|numero de ofertas)/.test(n);
+  const wantsList=/(quais cursos|liste os cursos|listar cursos|mostre os cursos|relacao de cursos)/.test(n);
+  const perCourse=plan.asksByCourse||/por curso|cada curso/.test(n);
+  const perCampus=plan.asksByCampus||/por campus|cada campus|por local/.test(n);
+  const wantsVacancies=/vaga|vagas|quantitativo|quantidade|total|quantas|quantos|distribuicao/.test(n);
+  if(wantsCourseCount){
+   const list=grouped.slice().sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')).map(x=>x.name);
+   return cacMake('Quantidade de cursos cadastrados',`A edição ativa possui ${num(uniqueCount)} curso(s) distintos distribuídos em ${num(offerCount)} oferta(s) após a consolidação das entradas.`,[{heading:'Cursos cadastrados',items:list.slice(0,80)}],list.length>80?'A lista foi limitada aos primeiros 80 cursos para facilitar a leitura.':'Contagem baseada no catálogo de ofertas da edição ativa.',[{section:'Anexo III — Quadro de Ofertas',detail:'Catálogo consolidado'}],{confidence:.99});
+  }
+  if(wantsOfferCount)return cacMake('Quantidade de ofertas',`Foram identificadas ${num(offerCount)} oferta(s) consolidadas para ${num(uniqueCount)} curso(s), considerando os filtros informados.`,[{heading:'Filtros aplicados',items:[...(plan.courseNames||[]),plan.campus,plan.turn].filter(Boolean)}],`Entradas associadas à mesma oferta são consolidadas pelo catálogo da edição ativa.`,[{section:'Anexo III — Quadro de Ofertas',detail:'Contagem de ofertas'}],{confidence:.99});
+  const scope=[...(plan.courseNames||[]),plan.campus,plan.turn].filter(Boolean).join(' · ')||'PS UFPA 2027';
+  const sections=[];
+  if(perCourse)sections.push({heading:'Vagas por curso',items:grouped.sort((a,b)=>b.regular-a.regular).map(x=>`${x.name}: ${num(x.regular)} vagas regulares · ${num(x.extra)} PCDA adicional.`)});
+  else if(perCampus){
+   const map=new Map();rows.forEach(x=>{const k=String(x.campus||x.oferta||'Local não informado');if(!map.has(k))map.set(k,[]);map.get(k).push(x)});
+   sections.push({heading:'Vagas por campus/local',items:[...map.entries()].map(([k,v])=>`${k}: ${num(v.reduce((s,x)=>s+Number(x.vagas||0),0))} vagas regulares · ${num(v.reduce((s,x)=>s+Number(x.pcd||0),0))} PCDA adicional.`)});
+  }else if(wantsList)sections.push({heading:'Cursos e ofertas',items:grouped.map(x=>`${x.name}: ${num(x.regular)} vagas regulares em ${num(x.items.length)} oferta(s).`)});
+  if(wantsVacancies||!sections.length){
+   sections.unshift({heading:'Resumo quantitativo',items:[`Cursos distintos: ${num(uniqueCount)}.`,`Ofertas consolidadas: ${num(offerCount)}.`,`Vagas regulares: ${num(regular)}.`,`Vagas adicionais PCDA: ${num(pcda)}.`,...REGULAR_KEYS.map(k=>`${k}: ${num(totals.total[k]||0)}.`)]});
+  }
+  return cacMake(`Consulta da base de cursos · ${scope}`,`A consulta encontrou ${num(uniqueCount)} curso(s) em ${num(offerCount)} oferta(s). Total de vagas regulares: ${num(regular)}; vagas adicionais PCDA: ${num(pcda)}.`,sections,'Os cursos e ofertas foram consolidados a partir do Anexo III e cruzados com a matriz do Anexo II. Vagas adicionais PCDA permanecem separadas.',[{section:'Anexo III — Quadro de Ofertas',detail:'Cursos, campus, local, turno e entradas'},{section:'Anexo II — Distribuição por grupos de vagas',detail:'Quantitativos de modalidades'}],{confidence:rows.some(x=>!x.cotas)?.82:.99});
+ }
+ window.cacRelationalQueryAnswer=relationalQueryAnswer;
+
+ function evaluateResponse(query,answer,planOverride=null){
+  if(answer?.unresolved&&/(nenhuma oferta corresponde|nao encontrei oferta|curso nao localizado|nao consegui identificar o curso)/.test(norm(answer.title||'')))return {passed:true,checks:[{label:'Filtros aplicados sem ampliar a consulta',pass:true,detail:'Nenhuma linha foi encontrada; a pergunta permanece sinalizada para revisão.'}],failures:[],confidence:Number(answer.confidence??.8)};
+  const plan=planOverride||relationalIntent(query,activeEdition().courses||[]),text=resultText(answer),checks=[];
+  const add=(label,pass,detail='')=>checks.push({label,pass:!!pass,detail});
+  if(plan.primaryIntent==='quota-quantity'||plan.primaryIntent==='course-inventory'){
+   if(plan.courseMentioned&&!(plan.courseNames||[]).length)add('Filtro de curso reconhecido',!!answer?.unresolved,'O usuário informou um provável curso que não foi associado ao catálogo.');
+   if((plan.courseNames||[]).length)add('Curso(s) solicitado(s) preservado(s)',plan.courseNames.every(name=>text.includes(norm(name))),plan.courseNames.join(' / '));
+   if(plan.campus)add('Campus/local preservado',text.includes(norm(plan.campus)),plan.campus);
+   if(plan.turn)add('Turno preservado',text.includes(norm(plan.turn)),plan.turn);
+   if(plan.primaryIntent==='quota-quantity'){
+    const groupedOrCounted=!!(plan.asksCourseCount||plan.asksOfferCount||plan.asksByCourse||plan.asksByCampus||plan.asksRanking);
+    if(plan.income&&!groupedOrCounted){const incomeCheckKeys=(plan.quotaKeys||[]).filter(k=>INCOME_KEYS.includes(k));const expectedCodes=incomeCheckKeys.length?incomeCheckKeys:INCOME_KEYS;add('Grupo de renda identificado',expectedCodes.every(k=>new RegExp(`\\b${k.toLowerCase()}\\b`).test(text)),expectedCodes.join(' + '));}
+    if(!groupedOrCounted)(plan.quotaKeys||[]).forEach(k=>add(`Modalidade ${k} preservada`,new RegExp(`\\b${k.toLowerCase()}\\b`).test(text),k));
+    const data=calculateRows(query,plan);
+    if(!data.unknownCourse&&data.rows.length){
+     const scope=quotaScopeRows(plan,data.rows);
+     if(plan.primaryIntent==='quota-quantity'&&(plan.asksByCourse||plan.asksByCampus||plan.asksRanking)){
+      const groups=plan.asksByCampus?(()=>{const map=new Map();data.rows.forEach(row=>{const key=String(row.campus||row.oferta||'Local não informado');if(!map.has(key))map.set(key,[]);map.get(key).push(row)});return [...map.entries()].map(([name,items])=>({name,items}))})():displayRows(data.rows).map(x=>({name:x.name,items:x.items}));
+      const expectedGroups=(plan.asksRanking||plan.asksByCampus||plan.asksByCourse)?groups.slice().sort((a,b)=>{const av=quotaScopeRows(plan,a.items),bv=quotaScopeRows(plan,b.items),an=plan.income&&!plan.quotaKeys.length?av.incomeTotal:av.total,bn=plan.income&&!plan.quotaKeys.length?bv.incomeTotal:bv.total;return bn-an||a.name.localeCompare(b.name,'pt-BR')}).slice(0,plan.asksRanking?20:groups.length):groups;
+      const groupChecks=expectedGroups.map(group=>{const groupScope=quotaScopeRows(plan,group.items),value=plan.income&&!plan.quotaKeys.length?groupScope.incomeTotal:groupScope.total;return {name:group.name,value,ok:text.includes(norm(group.name))&&text.includes(num(value))};});
+      add('Quantitativos por grupo conferidos',groupChecks.length>0&&groupChecks.every(x=>x.ok),`${groupChecks.filter(x=>x.ok).length}/${groupChecks.length} grupos conferidos`);
+     }else if(plan.asksCourseCount){
+      const count=displayRows(data.rows).filter(group=>quotaScopeRows(plan,group.items).total>0).length;
+      add('Quantidade de cursos conferida',text.includes(num(count)),`Esperado: ${num(count)} curso(s)`);
+     }else if(plan.asksOfferCount){
+      add('Quantidade de ofertas conferida',text.includes(num(data.rows.length)),`Esperado: ${num(data.rows.length)} oferta(s)`);
+     }else if(plan.compare&&plan.courseNames.length>1){
+      plan.courseNames.forEach(name=>{const courseRows=data.rows.filter(x=>norm(x.curso)===norm(name)),courseScope=quotaScopeRows(plan,courseRows),courseValue=plan.income&&!plan.quotaKeys.length?courseScope.incomeTotal:courseScope.total;add(`Quantidade conferida para ${name}`,text.includes(num(courseValue)),`Esperado: ${num(courseValue)}`);});
+     }else{
+      let expected;
+      if(plan.income&&!plan.quotaKeys.length)expected=scope.incomeTotal;
+      else if((plan.quotaKeys||[]).length)expected=scope.total;
+      else if(/por cota|cada cota|todas as modalidades|distribuicao das cotas/.test(plan.normalized||''))expected=REGULAR_KEYS.reduce((sum,k)=>sum+Number(scope.totals.total[k]||0),0);
+      else expected=scope.totals.base;
+      if(expected!==null&&expected!==undefined)add('Quantidade compatível com a base relacional',text.includes(num(expected)),`Esperado: ${num(expected)} · curso(s): ${(plan.courseNames||[]).join(', ')||'geral'}`);
+     }
+    }
+   }
+   add('Resposta não substitui os filtros por total geral',!(plan.courseNames?.length||plan.campus||plan.turn)||text.includes('não encontrei')||plan.courseNames.every(name=>text.includes(norm(name)))||!!answer?.unresolved);
+   add('Resposta contém evidência ou identifica limitação',!!answer?.unresolved||safeArray(answer?.sources).length>0||Number(answer?.confidence)>=.8);
+  }
+  const failures=checks.filter(x=>!x.pass),critical=failures.length>0||!!answer?.unresolved;
+  return {passed:!critical,checks,failures,confidence:critical?Math.min(.35,Number(answer?.confidence)||.35):Number(answer?.confidence??.95)};
+ }
+ window.cacEvaluateResponse=evaluateResponse;
+
+ const wrappedQuota=function(query,providedPlan=null){
+  const plan=providedPlan||relationalIntent(query,activeEdition().courses||[]);
+  const n=plan.normalized||norm(query);
+  if(plan.primaryIntent==='quota-quantity'&&((plan.asksByCourse||plan.asksRanking)&&!plan.courseNames.length)){
+   const result=relationalQueryAnswer(query,plan);if(result)return result;
+  }
+  return baseQuota.call(this,query,plan);
+ };
+ window.cacQuotaQuantityAnswer=wrappedQuota;
+
+ const wrappedAnswer=function(query,temporaryAttachment=null){
+  if(temporaryAttachment)return baseAnswer.call(this,query,temporaryAttachment);
+  const expanded=typeof cacExpandFollowupQuery==='function'?cacExpandFollowupQuery(query,typeof cacPreviousUserQuestion==='function'?cacPreviousUserQuestion():''):query;
+  const plan=relationalIntent(expanded,activeEdition().courses||[]);
+  let answer=null;
+  if(plan.primaryIntent==='quota-quantity'||plan.primaryIntent==='course-inventory')answer=relationalQueryAnswer(expanded,plan);
+  if(!answer)answer=baseAnswer.call(this,query,temporaryAttachment);
+  const audit=evaluateResponse(expanded,answer,plan);
+  if((plan.primaryIntent==='quota-quantity'||plan.primaryIntent==='course-inventory')&&!audit.passed){
+   const failures=audit.failures.map(x=>x.label).join('; ')||'Não foi possível conferir os filtros e os quantitativos.';
+   return cacMake('Não consegui validar o resultado com segurança',`Identifiquei sua consulta, mas uma ou mais verificações automáticas não confirmaram a resposta: ${failures}. Para evitar um número incorreto, não vou apresentar um total possivelmente errado.`,[{heading:'Filtros reconhecidos',items:[...(plan.courseNames||[]).map(x=>`Curso: ${x}`),...(plan.campus?[`Campus/local: ${plan.campus}`]:[]),...(plan.turn?[`Turno: ${plan.turn}`]:[]),...(plan.income?['Modalidades de renda: ER + ERPCD + ERPPI + ERQ']:[]),...(plan.quotaKeys||[]).map(x=>`Modalidade: ${x}`)]}],`A pergunta será encaminhada para revisão. Diagnóstico: ${failures}.`,answer?.sources||[],{confidence:.2,unresolved:true,suggestions:cacSuggestedQuestionsFor(expanded)});
+  }
+  if(answer&&typeof answer==='object')answer.qualityAudit={passed:audit.passed,confidence:audit.confidence,checks:audit.checks};
+  return answer;
+ };
+ window.answerFromKnowledge=wrappedAnswer;
+
+ function buildRelationalParaphraseCases(){
+  const edition=activeEdition(),merged=mergeCourseCatalog(edition.courses||[],edition.quotaTable||[]);
+  const totalsByCourse=displayRows(merged).map(x=>({name:x.name,income:INCOME_KEYS.reduce((s,k)=>s+Number(x.totals.total[k]||0),0)}));
+  totalsByCourse.sort((a,b)=>(a.name==='Medicina'?-1:b.name==='Medicina'?1:0)||b.income-a.income||a.name.localeCompare(b.name,'pt-BR'));
+  const selected=totalsByCourse.slice(0,20),templates=[
+   {text:'Quantas cotas de renda tem {course}?',kind:'income'},
+   {text:'Qual é o total de vagas de baixa renda no curso de {course}?',kind:'income'},
+   {text:'Me informe quantas vagas ER, ERPCD, ERPPI e ERQ existem em {course}.',kind:'income'},
+   {text:'No curso {course}, quantas vagas regulares foram previstas?',kind:'regular'},
+   {text:'Mostre a distribuição de todas as cotas por modalidade em {course}.',kind:'allQuota'}
+  ];
+  const cases=[];
+  selected.forEach(course=>templates.forEach((template,i)=>{
+   const rows=merged.filter(x=>norm(x.curso)===norm(course.name)),totals=quotaTotals(rows);
+   const income=INCOME_KEYS.reduce((sum,k)=>sum+Number(totals.total[k]||0),0);
+   const regular=totals.base;
+   const allQuota=REGULAR_KEYS.reduce((sum,k)=>sum+Number(totals.total[k]||0),0);
+   cases.push({id:`rel-${String(cases.length+1).padStart(3,'0')}`,question:template.text.replace('{course}',course.name),course:course.name,expected:template.kind==='income'?income:template.kind==='regular'?regular:allQuota,kind:template.kind,template:i+1});
+  }));
+  return cases.slice(0,100);
+ }
+ window.cacBuildRelationalParaphraseCases=buildRelationalParaphraseCases;
+ function runRelationalParaphraseSuite(){
+  const cases=buildRelationalParaphraseCases();
+  return cases.map(item=>{
+   let answer=null,plan=null,audit=null,error='';
+   try{plan=relationalIntent(item.question,activeEdition().courses||[]);answer=wrappedAnswer(item.question);audit=evaluateResponse(item.question,answer,plan)}catch(err){error=err?.message||String(err)}
+   const body=resultText(answer),expectedPresent=body.includes(num(item.expected)),coursePresent=body.includes(norm(item.course));
+   const pass=!error&&!answer?.unresolved&&expectedPresent&&coursePresent&&audit?.passed;
+   return {id:item.id,question:item.question,pass,detail:pass?`Curso preservado; ${item.kind}; esperado ${num(item.expected)}; filtros e valor conferidos.`:`Esperado ${num(item.expected)}; curso ${coursePresent?'identificado':'ausente'}; valor ${expectedPresent?'presente':'ausente'}; ${error||audit?.failures?.map(x=>x.label).join('; ')||answer?.title||'falha'}`,matchedId:'relational-query'};
+  });
+ }
+ window.cacRunRelationalParaphraseSuite=runRelationalParaphraseSuite;
+
+ window.runCacRegressionTests=function(){
+  const results=baseRegression.call(this);
+  const add=(name,pass,detail='')=>results.push({name,pass:!!pass,detail});
+  const tests=[
+   'Quantas cotas de renda tem Medicina?',
+   'Qual o total de vagas de baixa renda no curso Medicina?',
+   'Me diga quantas vagas ER, ERPCD, ERPPI e ERQ existem em Medicina?',
+   'Quantas cotas de renda tem Medicina em Belém?',
+   'Quantas vagas de renda existem no curso de Medicina em Altamira?',
+   'Mostre o ranking de cursos por vagas de renda.',
+   'Quantos cursos têm vagas de renda?',
+   'Quantos cursos e ofertas temos no PS UFPA 2027?',
+   'Quantas vagas de renda tem medicnia?',
+   'Compare Medicina e Direito quanto às cotas de renda.',
+   'Quantas cotas de renda tem Medicina, no campus Belém?',
+   'Quantas cotas de renda tem Medicina no turno integral?',
+   'Quantos cursos têm pelo menos uma vaga nas modalidades de renda?',
+   'Qual curso tem mais vagas de renda?',
+   'Liste as vagas de renda por campus.',
+   'Quantas vagas ERPPI tem Medicina em Altamira?',
+   'Quantas vagas ERPCD tem Medicina em Belém?',
+   'Quero o total das cotas de renda do curso de Medicina sem PCDA.',
+   'Quantas vagas existem para o curso que escrevi: Medicina?',
+   'Quantas vagas de renda existem em Direito e Medicina?',
+   'Me mostre todos os cursos com cotas de renda, do maior para o menor.',
+   'Quantas cotas de renda tem Medicina no campus de Belém?',
+   'Quantas cotas de renda tem Medicina no campus de Santarém?',
+   'Quantas vagas de renda tem Medicina durante a noite?',
+   'Qual curso tem maior quantitativo de vagas para renda?',
+   'Mostre o quantitativo de renda em cada campus.',
+   'Quantos cursos têm vagas de renda no edital?',
+   'Quais são os cursos com mais vagas ERPCD?',
+   'Quantas vagas de renda tem Medicina no turno integral e em Altamira?'
+  ];
+  tests.forEach(q=>{const p=relationalIntent(q,activeEdition().courses||[]),a=wrappedAnswer(q),audit=evaluateResponse(q,a,p);add(`Consulta relacional: ${q}`,audit.passed, a?.title||audit.failures.map(x=>x.label).join('; '))});
+  const cases=runRelationalParaphraseSuite();
+  add('Suíte automática de 100 paráfrases é gerada',cases.length===100,`${cases.length} consultas geradas`);
+  add('Suíte de 100 paráfrases preserva curso e quantitativo',cases.filter(x=>x.pass).length===100,`${cases.filter(x=>x.pass).length}/100 aprovadas`);
+  return results;
+ };
+
+ window.runCacKnowledgeTestSuite=function(){
+  const configured=safeArray(state.cacBase.tests).filter(t=>t.enabled!==false).map(t=>{
+   const found=cacFaqMatch(t.question),actual=wrappedAnswer(t.question),answer=norm([actual?.title,actual?.intro,...safeArray(actual?.sections).flatMap(x=>[x.heading,...safeArray(x.paragraphs),...safeArray(x.items)]),actual?.note].filter(Boolean).join(' '));
+   let pass=true,detail='';
+   if(t.expectedFaqId){const faqOk=found?.id===t.expectedFaqId,full=!t.expectedContains||answer.includes(norm(t.expectedContains));pass=faqOk&&full&&!!actual&&!actual.unresolved;detail=`FAQ ${found?.id||'nenhum'} · esperado ${t.expectedFaqId}; ${full?'conteúdo esperado presente':'conteúdo esperado ausente'}`;}
+   else if(t.expectedContains){pass=answer.includes(norm(t.expectedContains))&&!actual?.unresolved;detail=pass?'Trecho esperado encontrado na resposta real.':'Trecho esperado ausente ou resposta não resolvida.';}
+   else{pass=!!found&&!actual?.unresolved;detail=found?.id||actual?.title||'Nenhuma resposta localizada.';}
+   return {id:t.id,question:t.question,pass,detail,matchedId:found?.id||''};
+  });
+  const relational=runRelationalParaphraseSuite(),regression=baseRegression.call(this);
+  const all=[...relational,...configured,...regression.map((x,i)=>({id:`reg-${i+1}`,question:x.name,pass:x.pass,detail:x.detail,matchedId:'regression'}))];
+  const run={id:'latest',runAt:new Date().toISOString(),total:all.length,passed:all.filter(x=>x.pass).length,results:all};
+  state.cacBase.latestTestRun=run;saveState();
+  window.CACCloud?.saveCacTestRun?.(run).catch(err=>console.warn('Execução mantida localmente; não foi possível enviar ao Firestore:',err));
+  return run;
+ };
+
+ window.runCacStudioQuery=function(){
+  if(!isAdmin())return;const field=document.getElementById('cacStudioQuestion'),out=document.getElementById('cacStudioAnswerPreview');if(!field||!out)return;const q=field.value.trim();if(!q){toast('Digite uma pergunta para testar.');return;}
+  try{
+   const plan=relationalIntent(q,activeEdition().courses||[]),answer=wrappedAnswer(q),audit=evaluateResponse(q,answer,plan);
+   const parts=[answer.title||'Resposta',answer.intro||'',...safeArray(answer.sections).flatMap(x=>[x.heading||'',...safeArray(x.paragraphs),...safeArray(x.items)]),answer.note||''].filter(Boolean);
+   const filters=[plan.courseNames.length?`Curso: ${plan.courseNames.join(' / ')} (${plan.courseMatchedBy})`:'Curso: não identificado',plan.campus?`Campus/local: ${plan.campus}`:'Campus: geral',plan.turn?`Turno: ${plan.turn}`:'Turno: todos',plan.income?'Grupo: renda (ER + ERPCD + ERPPI + ERQ)':plan.quotaKeys.length?`Modalidade: ${plan.quotaKeys.join(' + ')}`:'Modalidade: todas/não especificada'];
+   const checks=audit.checks.map(x=>`<li><span class="pill ${x.pass?'green':'red'}">${x.pass?'OK':'Falhou'}</span> ${esc(x.label)} ${x.detail?`· ${esc(x.detail)}`:''}</li>`).join('');
+   const sourceLines=safeArray(answer.sources).map(x=>`${x.section||x.sourceName||'Fonte'}${x.page?` · p. ${x.page}`:''}${x.detail?` — ${x.detail}`:''}`);
+   out.innerHTML=`<div class="cac-answer-title">${esc(answer.title||'Resposta do CAC')}</div><div class="pill blue" style="margin-bottom:7px">Intenção: ${esc(plan.primaryIntent)}</div><div class="small" style="white-space:pre-wrap">${esc(parts.slice(1).join('\n'))}</div><div class="cac-answer-section"><h5>Plano relacional</h5><ul>${filters.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div><div class="cac-answer-section"><h5>Auditoria automática ${audit.passed?'· aprovada':'· requer revisão'}</h5><ul>${checks}</ul></div>${sourceLines.length?`<div class="cac-answer-section"><h5>Rastreabilidade</h5><ul>${sourceLines.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}<div class="helper">Confiança estimada: ${Math.round(audit.confidence*100)}% · Esta simulação não é enviada ao histórico dos usuários.</div>`;
+  }catch(err){out.textContent='Falha no teste: '+(err.message||'erro inesperado');}
+ };
+ window.renderCacStudioPanel=function(){
+  const html=baseStudioPanel.call(this).replace('Cada caso verifica se uma pergunta é encaminhada ao artigo esperado. O conjunto é salvo no Firestore.','A suíte executa 100 paráfrases relacionais por curso, testa renda, vagas totais e distribuição por modalidade, além dos casos cadastrados e regressões. O resumo é salvo no Firestore em tempo real.').replace('Executar suíte','Executar 100 paráfrases + regressão');
+  const latest=state.cacBase?.latestTestRun||null,results=safeArray(latest?.results),rel=results.filter(x=>String(x.id||'').startsWith('rel-')||x.matchedId==='relational-query'),relOk=rel.filter(x=>x.pass).length,failures=results.filter(x=>!x.pass).slice(0,6);
+  const pct=rel.length?Math.round(relOk/rel.length*100):null;
+  const failureHtml=failures.length?`<div class="cac-list">${failures.map(x=>`<div class="cac-list-item"><div><strong>✕ ${esc(x.question||x.name||'Teste')}</strong><small>${esc(x.detail||'Verificar interpretação, filtro e fonte.')}</small></div><span class="pill red">Revisar</span></div>`).join('')}</div>`:'<div class="empty"><div class="empty-title">Nenhuma falha registrada na última execução.</div><div class="empty-text">Execute a suíte novamente após alterar a base.</div></div>';
+  const panel=`<section class="panel" style="margin-top:14px"><div class="panel-head"><div><h3 class="panel-title">Painel de precisão relacional</h3><div class="panel-sub">Avaliação por consulta real à base de cursos, ofertas e matriz de cotas. Os resultados permanecem salvos no histórico do CAC Studio.</div></div><span class="pill ${pct===null?'':pct>=95?'green':pct>=80?'amber':'red'}">${pct===null?'Sem execução':pct+'% de acerto relacional'}</span></div><div class="grid stats" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin-bottom:12px"><div class="stat"><div class="stat-label">Testes relacionais</div><div class="stat-value">${num(rel.length||100)}</div><div class="stat-foot">Paráfrases geradas</div></div><div class="stat"><div class="stat-label">Aprovados</div><div class="stat-value">${num(relOk)}</div><div class="stat-foot">Na última execução</div></div><div class="stat"><div class="stat-label">Falhas totais</div><div class="stat-value">${num(failures.length)}</div><div class="stat-foot">Exibição limitada a 6</div></div><div class="stat"><div class="stat-label">Última execução</div><div class="stat-value" style="font-size:14px">${latest?.runAt?esc(new Date(latest.runAt).toLocaleString('pt-BR')):'—'}</div><div class="stat-foot">Local e nuvem, quando conectada</div></div></div><h4 class="panel-title">Falhas que exigem revisão</h4>${failureHtml}<div class="helper">A pontuação mede a correspondência com a base de referência e os filtros esperados. Não substitui a revisão humana de conteúdo normativo.</div></section>`;
+  return html+panel;
+ };
+ window.renderCacQaTestPanel=function(){return baseQaPanel.call(this).replace('Verificações automáticas das intenções principais, quantitativos, sinônimos e dimensionamento.','100 paráfrases relacionais + verificações de intenções, quantitativos, filtros, sinônimos e dimensionamento.');};
+
+ // Re-render the current view after installing the deterministic extension.
+ try{if(typeof render==='function')render()}catch(err){console.warn('CAC relacional instalado; renderização será atualizada na próxima navegação.',err)}
+ window.CACRelationalEngine={version:'1.3.3',ready:true,paraphraseCases:100};
+})();
+
+</script>
+
 <!-- Firebase: App, Authentication, Realtime Database e Analytics. -->
 <script type="module">
   const firebaseConfig = {
