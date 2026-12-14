@@ -2754,8 +2754,8 @@ function isIncomeCalculationQuestion(n){
 
 function cacLiveSelectionIntent(query){
  const n=normalizeSearch(query);
- const mentionsSource=/(ceps|ciac|coc|edital|inscricao|inscricoes|processo seletivo|selecao|habilitacao|lista de espera)/.test(n);
- const asksStatus=/(aberto|aberta|abertas|abriu|abertura|inicio|iniciou|comeca|comecou|periodo de inscricao|estao abertas|tem algum|existe|ultim|recente|atual|hoje|agora|vigente|novo edital|foi publicado|publicad[oa] agora|verificar agora|consultar agora)/.test(n);
+ const mentionsSource=/(ceps|ciac|coc|edital|inscricao|inscricoes|processo seletivo|selecao|habilitacao|lista de espera|fontes? oficiais|publicacoes? oficiais)/.test(n);
+ const asksStatus=/(aberto|aberta|abertas|abriu|abertura|inicio|iniciou|comeca|comecou|periodo de inscricao|estao abertas|tem algum|existe|ultim|recente|atual|hoje|agora|vigente|novo edital|foi publicado|publicad[oa] agora|publicac|retificac|noticia|novidade|verificar agora|consultar agora)/.test(n);
  return mentionsSource&&asksStatus;
 }
 function cacParseOfficialMonitor(monitor,text){
@@ -3279,7 +3279,6 @@ function renderTeam(){
  return pageHead('Gestão de acessos e resultados','Equipe','Adicione usuários, defina permissões, acompanhe o treinamento e gerencie as contas deste navegador.','<button class="btn" id="exportTeamBtn">↓ Exportar equipe CSV</button><button class="btn primary" id="addTeamUserBtn">＋ Adicionar usuário</button>')+
  `<div class="grid stats"><div class="stat"><div class="stat-label">Contas cadastradas</div><div class="stat-value">${num(users.length)}</div><div class="stat-foot">Usuários e administradores</div></div><div class="stat"><div class="stat-label">Simulados registrados</div><div class="stat-value">${num(totalAttempts)}</div><div class="stat-foot">Associados às contas listadas</div></div><div class="stat"><div class="stat-label">Média geral</div><div class="stat-value">${totalAttempts?avg+'%':'—'}</div><div class="stat-foot">Média dos resultados registrados</div></div><div class="stat"><div class="stat-label">Último treinamento</div><div class="stat-value" style="font-size:17px">${latest?new Date(latest.date).toLocaleDateString('pt-BR'):'—'}</div><div class="stat-foot">${latest?esc(latest.analyst):'Nenhum resultado ainda'}</div></div></div>
  <section class="panel"><div class="panel-head"><div><h3 class="panel-title">Cadastros e permissões</h3><div class="panel-sub">Administradores acessam todas as abas; usuários normais acessam o treinamento. A conta principal do sistema é protegida e não aparece nesta lista.</div></div></div><div class="table-wrap"><table><thead><tr><th>Nome / usuário</th><th>Cadastro</th><th>Acesso</th><th>Simulados</th><th>Média</th><th>Melhor</th><th>Último resultado</th><th>Ações</th></tr></thead><tbody>${rows||'<tr><td colspan="8"><div class="empty"><div class="empty-title">Nenhuma conta adicional cadastrada</div><div class="empty-text">Use “Adicionar usuário” para criar uma conta normal ou administrativa.</div></div></td></tr>'}</tbody></table></div></section>
- <section class="panel"><div class="panel-head"><div><h3 class="panel-title">Acessos recentes</h3><div class="panel-sub">Entradas, saídas, abas abertas, perguntas ao CAC, simulações, exportações e treinamentos registrados no Firestore em tempo real.</div></div><span class="pill blue">${num(accessEvents.length)} registros</span></div><div class="table-wrap"><table><thead><tr><th>Usuário</th><th>E-mail</th><th>Evento</th><th>Detalhe</th><th>Data e hora</th></tr></thead><tbody>${accessRows||'<tr><td colspan="5"><div class="empty"><div class="empty-title">Nenhum acesso registrado na nuvem</div><div class="empty-text">As próximas atividades autenticadas aparecerão aqui conforme forem registradas.</div></div></td></tr>'}</tbody></table></div><div class="helper">O registro é enviado pelo navegador e serve para acompanhamento operacional; não é uma trilha de auditoria imutável.</div></section>
  <section class="panel"><div class="panel-head"><div><h3 class="panel-title">Segurança da conta administrativa</h3><div class="panel-sub">O código de recuperação permite redefinir a senha sem e-mail. Guarde-o fora deste navegador.</div></div></div>${adminHasRecovery?'<span class="pill green">Código de recuperação já configurado</span>':'<div class="notice blue"><div><strong>Configure uma chave de recuperação para o administrador.</strong><br>Ela será exibida uma única vez. Guarde-a em local seguro.</div></div><button class="btn primary" id="issueAdminRecoveryBtn" style="margin-top:10px">Gerar código de recuperação do administrador</button>'}</section>
  <div class="notice" style="margin-top:12px"><div><strong>Sincronização:</strong> perfis, ranking, eventos do cronograma, histórico privado do CAC, dúvidas, feedbacks e sugestões são atualizados pelo Firestore. Os dados locais permanecem como cache e contingência offline.</div></div>
  ${localStorage.getItem(CLOUD_RECOVERY_KEY)&&!localStorage.getItem(CLOUD_RECOVERY_PUBLISHED_KEY)?`<section class="panel" style="margin-top:12px"><div class="panel-head"><div><h3 class="panel-title">Recuperação de alterações locais</h3><div class="panel-sub">Foi preservada uma cópia anterior à aplicação dos dados remotos (${esc(JSON.parse(localStorage.getItem(CLOUD_RECOVERY_KEY)).createdAt||'')}). Ela pode conter alterações que ainda não estavam no Firestore. Revise antes de publicar: a publicação atualiza os dados compartilhados e as atividades do cronograma, preservando as sugestões e dúvidas.</div></div><button class="btn primary" id="publishLocalRecoveryBtn">Publicar cópia local preservada</button></div></section>`:''}`;
@@ -3390,7 +3389,7 @@ function renderKnowledgeBasePage(){
  `<div class="grid stats"><div class="stat"><div class="stat-label">Edital principal</div><div class="stat-value" style="font-size:16px">${esc(e.name||'Edital ativo')}</div><div class="stat-foot">${esc(e.sourceVersion||e.sourceName||'Documento ativo')}</div></div><div class="stat"><div class="stat-label">PDFs complementares</div><div class="stat-value">${num(docs.length)}</div><div class="stat-foot">Textos indexados nesta edição</div></div><div class="stat"><div class="stat-label">Fontes por link</div><div class="stat-value">${num(sources.length)}</div><div class="stat-foot">Referências externas cadastradas</div></div><div class="stat"><div class="stat-label">Perguntas e respostas</div><div class="stat-value">${num((base.faqs||[]).filter(f=>f.enabled!==false&&(!f.editionId||f.editionId===e.id)).length)}</div><div class="stat-foot">Base do CAC para esta edição</div></div></div>
  <section class="panel"><div class="panel-head"><div><h3 class="panel-title">Documento principal e matriz de cotas</h3><div class="panel-sub">O edital ativo é a fonte prioritária. As faixas de cotas são extraídas do Anexo II quando reconhecido.</div></div><span class="pill ${quotaRows.length?'green':'amber'}">${quotaRows.length?`${quotaRows.length} faixas identificadas`:'Revisão necessária'}</span></div>
  <div class="notice ${quotaRows.length?'blue':'amber'}"><span>▤</span><div><strong>${esc(e.sourceName||e.name||'Edital ativo')}</strong><br>${esc(e.quotaTableSource||'Fonte da distribuição ainda não identificada')} · ${quotaRows.length?'A matriz está disponível para estimar a distribuição por vaga total.':'Cadastre/reimporte o edital e revise o Anexo II.'}</div></div>
- <div class="form-grid" style="margin-top:13px"><div class="form-field"><label>Adicionar PDFs complementares permanentes</label><input id="addKnowledgePdfs" type="file" class="field" accept=".pdf,application/pdf" multiple><div class="helper">O texto extraído será indexado para o CAC e sincronizado no snapshot compartilhado do Firestore. PDFs digitalizados sem camada de texto exigem OCR ou texto fornecido manualmente.</div></div><div class="form-field"><label>Vincular fonte por URL</label><div class="helper">Use o painel de fontes abaixo para adicionar sites, páginas oficiais ou orientações complementares.</div></div></div>
+ <div class="form-grid" style="margin-top:13px"><div class="form-field"><label>Adicionar PDFs complementares permanentes</label><input id="addKnowledgePdfs" type="file" class="field" accept=".pdf,application/pdf" multiple><div class="helper">O texto extraído será indexado para o CAC e sincronizado no snapshot compartilhado do Firestore. PDFs digitalizados sem camada de texto exigem OCR ou texto fornecido manualmente.</div></div><div class="form-field"><label>Adicionar arquivo de texto permanente (.txt ou .md)</label><input id="addKnowledgeText" type="file" class="field" accept=".txt,.md,text/plain,text/markdown"><div class="helper">Use este campo para enviar o arquivo de treinamento/conhecimento. O texto será indexado na edição ativa e compartilhado com a equipe pelo Firestore.</div><button class="btn" id="addKnowledgeTextBtn" type="button" style="margin-top:8px">＋ Indexar arquivo de texto</button></div><div class="form-field"><label>Vincular fonte por URL</label><div class="helper">Use o painel de fontes abaixo para adicionar sites, páginas oficiais ou orientações complementares.</div></div></div>
  <button class="btn primary" id="addKnowledgePdfsBtn" style="margin-top:9px">＋ Indexar PDFs selecionados</button>
  <div class="cac-pdf-list">${docs.length?docs.map(d=>`<div class="cac-pdf-row"><div class="cac-pdf-icon">PDF</div><div class="cac-pdf-meta"><strong>${esc(d.name||'PDF complementar')}</strong><small>${num(d.pages||0)} páginas · ${esc(d.sourceAnalysis?.classification||'PDF indexado')} · ${(d.sourceAnalysis?.quotaCodes||[]).join(', ')||'sem siglas identificadas'} · adicionado em ${d.addedAt?new Date(d.addedAt).toLocaleDateString('pt-BR'):'data não informada'}</small></div><button type="button" class="btn tiny danger" data-remove-knowledge-pdf="${esc(d.id)}">Remover</button></div>`).join(''):'<div class="helper">Nenhum PDF complementar permanente cadastrado nesta edição.</div>'}</div></section>
  ${renderCacAdminPanel()}${renderCacQaTestPanel()}${renderCacStudioPanel()}`;
@@ -3898,6 +3897,101 @@ render();if(currentUser())startIdleLogout(false);
  window.CACRelationalEngine={version:'1.4',ready:true,paraphraseCases:100};
 })();
 
+</script>
+
+<script>
+/* CAC v1.4.5 — targeted improvements requested by the administrator.
+   Keeps the existing Firebase identity, Firestore schema, quota catalog and navigation. */
+(function(){
+ 'use strict';
+ const baseAnswer=window.answerFromKnowledge;
+ const baseTraining=window.renderTraining;
+ const baseStartQuiz=window.startQuiz;
+ const baseBind=window.bindPageEvents;
+ const baseType=window.typeCACText;
+
+ // Clear, source-grounded explanation for the frequent Sistema S question.
+ window.answerFromKnowledge=function(question,attachment){
+  const n=normalizeSearch(String(question||''));
+  if(!attachment && /(sistema s|sesc|senai|sesi|senac)/.test(n)){
+   return cacMake('Sistema S e a cota de escola pública',
+    'Para o PS UFPA 2027, o edital trata expressamente as instituições do Sistema S — Sesc, Senai, Sesi e Senac — como instituições que não atendem ao requisito de ter cursado integralmente o ensino médio em escola pública para fins do enquadramento indicado no item 5.1.',
+    [
+     {heading:'O que o edital determina',paragraphs:['O item 5.4.3 inclui entre as situações que afastam o enquadramento a realização de disciplina(s) ou série(s) isolada(s) do ensino médio em escolas particulares, comunitárias, filantrópicas, confessionais ou pertencentes ao Sistema S (Sesc, Senai, Sesi e Senac).','A regra vale independentemente de a instituição ter oferecido gratuidade, bolsa de estudos ou de as despesas terem sido custeadas pelo Poder Público. Portanto, ter estudado gratuitamente no Senai, Sesi, Sesc ou Senac não transforma esse período em ensino médio cursado em escola pública para essa finalidade.']},
+     {heading:'Como aplicar ao caso concreto',items:['Se o candidato cursou qualquer disciplina ou série do ensino médio em uma instituição do Sistema S, o histórico escolar deve ser analisado considerando a regra do item 5.4.3.','Não confunda curso livre, qualificação profissional ou atividade extracurricular com matrícula em disciplina/série do ensino médio: o que importa é a natureza do estudo registrado no histórico escolar.','Se houver dúvida sobre a classificação da instituição ou do período cursado, não conclua apenas pelo nome da escola; confira o histórico e encaminhe o caso à análise administrativa.']},
+     {heading:'Documentação e referência',paragraphs:['A comprovação da trajetória escolar deve ser feita pelo histórico escolar e pelos documentos de conclusão indicados no edital. A conclusão definitiva depende da documentação apresentada e da conferência do enquadramento.']}
+    ],'Base normativa: Edital PS UFPA 2027, itens 5.1 e 5.4.3. A resposta não substitui a análise do histórico escolar individual.',[{sourceName:'Edital PS UFPA 2027',section:'Itens 5.1 e 5.4.3'}],{confidence:.98,suggestions:['O que diz exatamente o item 5.4.3 do edital?','Quais documentos comprovam que o ensino médio foi cursado integralmente em escola pública?','Qual é a diferença entre curso profissionalizante e disciplina do ensino médio no Sistema S?','Como analisar um histórico escolar com transferência entre escolas?']});
+  }
+  return baseAnswer.call(this,question,attachment);
+ };
+
+ // Suggestions are restricted to topics that the CAC actually has structured data for.
+ window.cacSuggestedQuestionsFor=function(query){
+  const n=normalizeSearch(String(query||'')),out=[];const add=(...xs)=>xs.forEach(x=>{if(out.length<6&&!out.includes(x))out.push(x)});
+  if(/sistema s|sesc|senai|sesi|senac/.test(n))add('O que diz o item 5.4.3 sobre escolas do Sistema S?','Como comprovar o ensino médio integralmente em escola pública?','Quais documentos devo conferir no histórico escolar?');
+  if(/renda|erpcd|erppi|erq|baixa renda/.test(n))add('Quais modalidades compõem o grupo de renda?','Quais documentos de renda são exigidos no edital?','Como calcular a renda familiar bruta mensal per capita?','Mostre as vagas de renda por curso e campus.');
+  if(/cota|vaga|quantitativo|curso|medicina|campus/.test(n))add('Mostre as vagas por curso, campus e modalidade.','Compare as modalidades de cotas de um curso.','Quais cursos têm vagas reservadas para cada modalidade?');
+  if(/ciac|ceps|coc|habilit|inscri|chamada|publicac|retific|edital/.test(n))add('Quais são as últimas publicações das fontes oficiais cadastradas?','Qual é a diferença entre inscrição no CEPS e habilitação no CIAC/COC?','Quais documentos são exigidos na habilitação?');
+  if(/cronograma|prazo|data|calendario/.test(n))add('Quais são as próximas atividades do cronograma?','Quais atividades estão atrasadas?');
+  if(!out.length)add('Quais são as regras do Edital PS UFPA 2027?','Como funciona a análise das cotas?','Quais documentos são exigidos na habilitação?','Quais são as últimas publicações das fontes oficiais cadastradas?','Quais cursos e ofertas constam no edital?');
+  return out.slice(0,6);
+ };
+
+ // Text uploads become permanent indexed sources in the active edition.
+ window.addCacKnowledgeTextFromAdmin=async function(){
+  if(!isAdmin()){toast('Somente a Administração pode cadastrar fontes permanentes.');return;}
+  const input=document.getElementById('addKnowledgeText'),file=input?.files?.[0];if(!file){toast('Selecione um arquivo .txt ou .md.');return;}
+  if(!/\.(txt|md)$/i.test(file.name)){toast('Formato inválido. Envie um arquivo .txt ou .md.');return;}
+  if(file.size>1024*1024){toast('O arquivo deve ter no máximo 1 MB. Divida o material em arquivos menores.');return;}
+  const btn=document.getElementById('addKnowledgeTextBtn');if(btn){btn.disabled=true;btn.textContent='Indexando…';}
+  try{
+   const text=await file.text();if(text.trim().length<80)throw new Error('O arquivo está vazio ou contém pouco texto útil.');
+   const edition=activeEdition();edition.documents=Array.isArray(edition.documents)?edition.documents:[];
+   const docItem={id:uid(),name:file.name,text:text.slice(0,250000),pages:1,sourceType:'text',addedAt:new Date().toISOString(),sourceAnalysis:cacAnalyzeKnowledgeSource(file.name,'',text)};
+   edition.documents.push(docItem);saveState();
+   try{if(window.CACCloud?.status?.connected){await window.CACCloud.publishState?.();}}catch(syncError){console.warn('Texto indexado localmente; publicação explícita indisponível:',syncError);}
+   toast(`Arquivo “${file.name}” indexado. O CAC já pode consultar o conteúdo.`);render();
+  }catch(err){toast(err.message||'Não foi possível indexar o arquivo.');}
+  finally{const b=document.getElementById('addKnowledgeTextBtn');if(b){b.disabled=false;b.textContent='＋ Indexar arquivo de texto';}}
+ };
+
+ // Admin controls the challenge length. Regular accounts always receive the full bank.
+ window.renderTraining=function(){
+  let html=baseTraining.call(this);
+  if(!isAdmin() && !quizRun && !quizResult && trainingView!=='ranking'){
+   html=html.replace(/<section class="panel" style="margin-top:16px">[\s\S]*?<\/section>/,
+    `<section class="panel" style="margin-top:16px">${panelHead('Configuração da partida','Regra definida pela Administração.')}<div class="notice blue"><span>◎</span><div>O treinamento utiliza automaticamente <strong>todas as ${num(state.questions.length)} questões cadastradas</strong>. A quantidade não pode ser reduzida pelo usuário.</div></div><div class="helper">A Administração define o tamanho dos desafios. Seu nome no ranking permanece vinculado à sua conta.</div></section>`);
+  }else if(isAdmin() && !quizRun && !quizResult && trainingView!=='ranking'){
+   const configured=Number(state.settings?.trainingQuestionCount||10);
+   html=html.replace(/<div class="form-field"><label>Quantidade de questões<\/label><select id="quizCount" class="select">[\s\S]*?<\/select><\/div>/,
+    `<div class="form-field"><label>Quantidade de questões (definida pela Administração)</label><select id="quizCount" class="select"><option value="5" ${configured===5?'selected':''}>5 questões</option><option value="10" ${configured===10?'selected':''}>10 questões</option><option value="15" ${configured===15?'selected':''}>15 questões</option><option value="20" ${configured===20?'selected':''}>20 questões</option><option value="0" ${configured===0?'selected':''}>Todas as questões</option></select><div class="helper">Esta definição vale para os usuários normais. Eles sempre recebem o banco completo.</div></div>`);
+  }
+  return html;
+ };
+ window.startQuiz=function(){
+  const admin=isAdmin(),quota=admin?(document.getElementById('quizQuota')?.value||''):'',configured=Number(state.settings?.trainingQuestionCount??10),count=admin?configured:0;
+  const analyst=document.getElementById('quizAnalyst')?.value.trim()||currentUser()?.username||'Analista sem identificação';
+  let qs=(state.questions||[]).filter(q=>!quota||q.quota===quota);
+  if(!qs.length){toast('Não há questões cadastradas para iniciar o treinamento.');return;}
+  qs=qs.slice().sort(()=>Math.random()-.5);if(count>0)qs=qs.slice(0,count);
+  quizRun={analyst,userId:currentUser()?.id||null,questions:qs,index:0,answers:{},start:Date.now(),selectedQuota:quota,selectedCount:qs.length};quizResult=null;trainingView='game';saveTrainingCheckpoint();render();
+ };
+
+ // Keep the typewriter effect visible but avoid long pauses that make the chat feel frozen.
+ window.typeCACText=async function(element,value,delay=10,scrollBox=null){
+  const parts=String(value??'').match(/\S+\s*/g)||[];element.textContent='';
+  for(let i=0;i<parts.length;i++){element.textContent+=parts[i];if(scrollBox&&i%3===0)scrollBox.scrollTop=scrollBox.scrollHeight;if(i%2===1)await new Promise(r=>setTimeout(r,Math.max(5,Math.min(18,delay||10))));}
+ };
+
+ // Rebind the new upload control and make both knowledge-test buttons reliably actionable.
+ window.bindPageEvents=function(){
+  baseBind.call(this);
+  const upload=document.getElementById('addKnowledgeTextBtn');if(upload&&!upload.dataset.bound){upload.dataset.bound='1';upload.addEventListener('click',window.addCacKnowledgeTextFromAdmin);}
+  const count=document.getElementById('quizCount');if(count&&isAdmin()&&!count.dataset.bound){count.dataset.bound='1';count.addEventListener('change',()=>{state.settings=state.settings||{};state.settings.trainingQuestionCount=Number(count.value);saveState();toast('Quantidade de questões definida para os usuários.');});}
+ };
+ try{if(typeof render==='function')render();}catch(e){console.warn('Atualização da interface CAC adiada:',e)}
+ window.CACUpgrade145={ready:true,features:['texto permanente TXT/MD','explicação Sistema S','fila de dúvidas mantida','treinamento controlado pela Administração','respostas oficiais recentes','digitação progressiva otimizada','remoção da auditoria visual da equipe']};
+})();
 </script>
 
 <!-- CAC cloud status: feedback visual da sincronização, sem modelo generativo externo ou local. -->
