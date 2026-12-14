@@ -4567,7 +4567,7 @@ window.CACCloudStatusChanged = info => {
   }
 </script>
 <script>
-/* CAC 1.4.6 — cobertura de dúvidas sobre trajetória escolar e sugestões respondíveis.
+/* CAC 1.4.8 — respostas específicas para cada sugestão de trajetória escolar.
    Extensão isolada: não altera autenticação, Firebase/Firestore, dados de cotas,
    cursos, treinamento, cronograma ou estrutura de navegação. */
 (function () {
@@ -4584,15 +4584,84 @@ window.CACCloudStatusChanged = info => {
   function schoolTransferAnswer(question) {
     const q = String(question || '');
     const n = norm(q);
-    const isSchoolHistory = /(historico|trajetoria escolar|transferencia|transferiu|mudou de escola|mudanca de escola|passou por escolas|estudou|cursou|frequentou|parte do ensino medio|ensino fundamental)/.test(n);
+    const isSchoolHistory = /(historico|trajetoria escolar|transferencia|transferiu|mudou de escola|mudanca de escola|passou por escolas|estudou|cursou|frequentou|parte do ensino medio|ensino fundamental|curso tecnico|sistema s|sesc|senai|sesi|senac)/.test(n);
     const isSchoolQuota = /(cota|cotas|escola publica|rede publica|ensino medio|egresso|reserva de vagas|historico|escola de origem|transferencia|documento)/.test(n);
     if (!isSchoolHistory || !isSchoolQuota) return null;
+
+    // Pergunta documental específica: não reutilizar a resposta geral de transferência.
+    const missingOrigin = /(nao mostra|nao consta|nao informa|sem identificacao|nao identifica|nao aparece|ausencia|falta).{0,90}(escola de origem|escola anterior|instituicao de origem|instituicao anterior|origem)|((escola de origem|escola anterior|instituicao de origem).{0,90}(nao aparece|nao consta|nao identificada|nao identificada|nao informada|nao mostra))/i.test(n);
+    if (missingOrigin) {
+      return cacMake(
+        'Documentos para identificar a escola de origem',
+        'Quando o histórico apresentado não identifica a escola de origem, a providência é pedir complementação à escola que emitiu o documento e, se necessário, à instituição anterior ou ao órgão responsável pelo arquivo escolar. O objetivo é fechar a sequência do ensino médio e identificar quem ministrou cada período — não presumir que a escola omitida era pública ou privada.',
+        [
+          { heading: '1. Solicite primeiro à escola que emitiu o histórico', items: [
+            'Histórico escolar completo e retificado, com nome oficial da escola de origem, município/UF e identificação da instituição em cada série ou período do ensino médio.',
+            'Declaração de transferência ou declaração de escolaridade que informe de qual escola o estudante veio, a data da transferência, a série/etapa em que estava matriculado e o período efetivamente cursado.',
+            'Ficha individual ou registro acadêmico do período em que a escola de origem não aparece, com ano letivo, série, componentes curriculares, resultados/ frequência e escola responsável pelo registro.',
+            'Cópia ou segunda via dos documentos escolares recebidos na transferência, se esses dados constarem no prontuário do aluno.'
+          ]},
+          { heading: '2. Se a escola de origem não responder ou tiver encerrado as atividades', items: [
+            'Oriente o candidato a procurar a própria escola, sua mantenedora ou o setor/órgão da Secretaria de Educação responsável pelo acervo escolar da rede.',
+            'Solicite certidão ou declaração emitida pelo órgão custodiante do acervo, identificando a escola, o período letivo e a situação do registro escolar.',
+            'Se a instituição tiver mudado de nome, sido incorporada ou encerrado atividades, peça documento oficial que estabeleça essa correspondência e identifique a mantenedora/órgão responsável.'
+          ]},
+          { heading: '3. Confirme a natureza da instituição', items: [
+            'Peça declaração ou registro oficial que identifique se a escola era criada/incorporada, mantida e administrada pelo Poder Público no período cursado.',
+            'Se alegada a exceção de escola comunitária de educação do campo, solicite também o documento que comprove a atuação nessa modalidade e o convênio com o Poder Público, conforme item 5.4.2.',
+            'Não aceite apenas o nome fantasia, a informação verbal ou a declaração genérica de que o ensino era gratuito como prova de que a escola era pública.'
+          ]},
+          { heading: '4. Como registrar a pendência na análise', items: [
+            'Registre objetivamente: “histórico sem identificação da instituição responsável pelo período ___; solicitada complementação para identificar escola, natureza administrativa e datas”.',
+            'Não classifique o período como público ou privado enquanto a instituição não estiver identificada e não houver elemento documental suficiente.',
+            'Após receber a complementação, confronte os períodos com os itens 5.4.1 a 5.4.3. Se a lacuna permanecer, encaminhe à instância responsável pela habilitação, sem criar exigência ou indeferimento automático por conta própria.'
+          ]},
+          { heading: 'Texto sugerido para solicitar a complementação', paragraphs: [
+            '“Solicitamos a emissão de histórico escolar completo/retificado ou declaração complementar que identifique a instituição de origem do(a) estudante no período ___, informando nome oficial, município/UF, série/etapa, ano ou semestre letivo, datas de matrícula e transferência e a natureza administrativa da instituição (rede pública ou privada). Se possível, anexar ficha individual ou registro acadêmico correspondente. Caso o acervo esteja sob guarda de outro órgão, solicitamos informar o órgão custodiante responsável.”'
+          ]}
+        ],
+        'A lista acima é um roteiro de diligência para esclarecer a documentação. O edital estabelece o critério de trajetória integral no ensino médio e a definição de escola pública (itens 5.4.1 a 5.4.3); não apresenta essa lista de documentos complementares como exigência literal. A decisão final deve seguir a documentação e os procedimentos oficiais de habilitação.',
+        [{ sourceName: 'Edital nº 07/2026-COPERPS — PS UFPA 2027', section: 'Itens 5.4.1, 5.4.2, 5.4.3 e 11.1', detail: 'Trajetória integral do ensino médio, definição de escola pública, exceção da educação do campo conveniada e documentação de habilitação' }],
+        { confidence: 1, unresolved: false, suggestions: [
+          'Se o candidato estudou dois anos em escola pública e um ano em escola particular, pode usar a cota?',
+          'A transferência entre duas escolas públicas prejudica a cota?',
+          'Escola particular apenas no ensino fundamental impede a cota do ensino médio?',
+          'Curso técnico no Sistema S conta como ensino médio em escola privada?'
+        ] }
+      );
+    }
 
     const publicToPublic = /(entre duas escolas publicas|duas escolas publicas|de escola publica para outra publica|publica para publica|transferencia entre escolas publicas)/.test(n);
     const privateToPublic = /(particular para publica|privada para publica|escola particular e depois.*publica|particular.*depois.*publica|transferiu.*particular.*publica|publica.*particular|particular.*publica)/.test(n);
     const publicToPrivate = /(publica para particular|publica para privada|escola publica e depois.*particular|publica.*depois.*particular|transferiu.*publica.*particular)/.test(n);
     const privateAny = /(particular|privada|sistema s|sesc|senai|sesi|senac|filantropica|confessional)/.test(n);
     const fundamentalOnly = /(somente|apenas).*(fundamental|fundamental ii|fundamental 2)/.test(n) && !/(cursou|estudou|frequentou|parte).*(ensino medio|medio)/.test(n);
+    const systemS = /(sistema s|sesc|senai|sesi|senac)/.test(n);
+
+    if (privateToPublic || publicToPrivate) {
+      return cacMake('Ensino médio dividido entre escola pública e particular',
+        'Não atende ao requisito de escola pública quando houve matrícula e frequência em qualquer parte do ensino médio em instituição particular. A transferência posterior para uma escola pública não apaga o período anterior. O item 5.4.3 também alcança disciplinas ou séries isoladas cursadas nas instituições ali relacionadas, independentemente de bolsa, gratuidade ou custeio público.',
+        [{heading:'O que conferir no processo',items:['Identifique exatamente em qual ano/série e por quanto tempo o candidato esteve matriculado na escola particular.','Confira se o período ocorreu no ensino médio, e não apenas no ensino fundamental.','Registre a instituição, o período e o documento que demonstra a matrícula/frequência.','Se a classificação da instituição ou do nível de ensino não estiver clara, solicite esclarecimento documental e encaminhe à instância competente.']},{heading:'Conclusão',paragraphs:['Se confirmada a frequência em escola particular durante o ensino médio, a conclusão posterior em escola pública não torna o percurso integralmente público para a modalidade que exige todo o ensino médio na rede pública.']}],
+        'Base normativa: Edital PS UFPA 2027, itens 5.4.1 e 5.4.3.',[{sourceName:'Edital nº 07/2026-COPERPS — PS UFPA 2027',section:'Itens 5.4.1 e 5.4.3'}],{confidence:1,unresolved:false});
+    }
+    if (publicToPublic) {
+      return cacMake('Transferência entre duas escolas públicas',
+        'A transferência entre duas escolas públicas, por si só, não impede o enquadramento. O requisito é que todo o ensino médio tenha sido cursado em instituições admitidas pelo edital e que essa trajetória esteja comprovada documentalmente.',
+        [{heading:'Conferência necessária',items:['Verifique se o histórico identifica as duas escolas e todos os anos/séries do ensino médio.','Confira se ambas eram criadas/incorporadas, mantidas e administradas pelo Poder Público no período correspondente, conforme item 5.4.2.','Se o histórico não indicar a escola de origem, solicite histórico retificado ou declaração complementar com instituição, período e data da transferência.','Verifique se não há disciplina ou série cursada em instituição particular ou outra instituição abrangida pelo item 5.4.3.']}],
+        'Base normativa: Edital PS UFPA 2027, itens 5.4.1 e 5.4.2.',[{sourceName:'Edital nº 07/2026-COPERPS — PS UFPA 2027',section:'Itens 5.4.1 e 5.4.2'}],{confidence:1,unresolved:false});
+    }
+    if (fundamentalOnly) {
+      return cacMake('Escola particular somente no ensino fundamental',
+        'Ter estudado em escola particular apenas no ensino fundamental não afasta, por esse motivo isolado, o requisito de escola pública do PS UFPA 2027. O critério dos itens 5.4.1 a 5.4.3 recai sobre a trajetória integral do ensino médio.',
+        [{heading:'O que a equipe deve confirmar',items:['Confira os três anos/séries ou a trajetória equivalente do ensino médio.','Verifique se todas as instituições responsáveis pelo ensino médio se enquadram na definição de escola pública do item 5.4.2.','Não use a passagem pela rede particular no ensino fundamental, isoladamente, como motivo para afastar o requisito.','Se houver dúvida sobre alguma etapa do ensino médio, solicite o documento escolar correspondente.']}],
+        'Base normativa: Edital PS UFPA 2027, itens 5.4.1 a 5.4.3.',[{sourceName:'Edital nº 07/2026-COPERPS — PS UFPA 2027',section:'Itens 5.4.1 a 5.4.3'}],{confidence:1,unresolved:false});
+    }
+    if (systemS) {
+      return cacMake('Curso técnico no Sistema S e requisito de escola pública',
+        'O nome “curso técnico” não resolve sozinho a análise. O item 5.4.3 afasta o enquadramento quando o candidato cursou disciplina ou série do ensino médio em instituição do Sistema S (Sesc, Senai, Sesi ou Senac), mesmo gratuitamente ou com bolsa. Um curso de qualificação profissional separado do ensino médio não deve ser automaticamente tratado como série/disciplina do ensino médio.',
+        [{heading:'Como distinguir as situações',items:['Se o registro escolar mostra matrícula em série, etapa ou componente curricular do ensino médio no Sistema S, aplique a regra do item 5.4.3.','Se foi apenas curso de qualificação profissional, aprendizagem ou curso livre, sem integrar a escolarização do ensino médio, não conclua automaticamente que houve ensino médio em escola privada.','Solicite histórico, certificado e declaração da instituição que esclareça se o curso integrava o ensino médio ou era formação profissional independente.','Se o curso era articulado/concomitante e os documentos não permitem distinguir a matrícula do ensino médio da formação técnica, encaminhe o caso à instância responsável.']}],
+        'Base normativa: Edital PS UFPA 2027, itens 5.4.1 e 5.4.3. A caracterização do curso depende dos documentos escolares.',[{sourceName:'Edital nº 07/2026-COPERPS — PS UFPA 2027',section:'Itens 5.4.1 e 5.4.3'}],{confidence:1,unresolved:false});
+    }
 
     let assessment = 'A transferência, por si só, não decide o enquadramento. O que importa é reconstruir todo o percurso do ensino médio e verificar a natureza de cada instituição e de cada período cursado.';
     if (publicToPublic) {
@@ -4739,7 +4808,7 @@ window.CACCloudStatusChanged = info => {
   };
 
   window.CACSchoolTransferCoverage = {
-    version: '1.4.6',
+    version: '1.4.8',
     ready: true,
     topics: ['trajetória escolar', 'transferência pública-pública', 'transferência público-privada', 'transferência privada-pública', 'Sistema S', 'EJA', 'certificação', 'documentação incompleta']
   };
