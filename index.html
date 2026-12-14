@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#f3f6fb">
-<title>Central de Análise | PS UFPA 2027 · v1.4.1</title>
+<title>Central de Análise | PS UFPA 2027 · v1.4.3</title>
 <style>
 :root{color-scheme:light;--bg:#f3f6fb;--surface:#fff;--surface-2:#f8fafd;--surface-3:#edf2f8;--ink:#172338;--muted:#718096;--line:#e3e9f1;--accent:#3159bb;--accent-2:#24469b;--accent-soft:#eaf0ff;--green:#178264;--green-soft:#e8f6f0;--amber:#a96c12;--amber-soft:#fff4df;--red:#b84b55;--red-soft:#fff0f1;--shadow:0 12px 35px rgba(30,49,80,.07);--radius:16px;--font:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 [data-theme="dark"]{color-scheme:dark;--bg:#0d1522;--surface:#152235;--surface-2:#1a2b42;--surface-3:#20334c;--ink:#e8eef8;--muted:#9aaac0;--line:#2b3d55;--accent:#86a7ff;--accent-2:#a8beff;--accent-soft:#203761;--green:#61c49f;--green-soft:#17392f;--amber:#e6b55e;--amber-soft:#49391f;--red:#f08a92;--red-soft:#47252d;--shadow:0 14px 35px rgba(0,0,0,.22)}
@@ -838,7 +838,7 @@ const DEFAULT_CAC_FAQS=[
 \nA página oficial do MEC disponibiliza o texto normativo e suas alterações. A versão consolidada inclui alterações posteriores, entre elas a Portaria MEC nº 1.127/2024; não confunda o PDF antigo armazenado na Central com a versão consolidada vigente.`,references:'Portaria Normativa MEC nº 18/2012, arts. 1º, 2º, 3º e 7º, com alterações posteriores; Lei nº 12.711/2012; Decreto nº 7.824/2012; Edital PS UFPA 2027, itens 5 e 11.2.1',sourceUrl:'https://mecnormas.mec.gov.br/pesquisa/detalhar/4274',sourceType:'official',enabled:true,editionId:'ufpa2027'}
 
 ];
-// CAC · DADOS EDITÁVEIS DAS RESPOSTAS DIRETAS (v1.4.1)
+// CAC · DADOS EDITÁVEIS DAS RESPOSTAS DIRETAS (v1.4.3)
 // Para corrigir texto, limite-se a alterar os campos deste bloco. Não é necessário mexer nas funções.
 const CAC_FOCUSED_DEFINITIONS={
  income:{
@@ -1098,7 +1098,8 @@ window.CACApplySharedState = payload => {
  window.__CAC_CLOUD_APPLY = true;
  try {
   const localChats = new Map((state.editions||[]).map(e=>[e.id,e.chatHistory||[]]));
-  state.editions = payload.editions.map(e=>({...e,chatHistory:localChats.get(e.id)||[]}));
+  const localSchedules = new Map((state.editions||[]).map(e=>[e.id,e.schedule||[]]));
+  state.editions = payload.editions.map(e=>({...e,chatHistory:localChats.get(e.id)||[],schedule:localSchedules.get(e.id)||[]}));
   if(payload.activeEditionId && state.editions.some(e=>e.id===payload.activeEditionId)) state.activeEditionId=payload.activeEditionId;
   if(Array.isArray(payload.questions)) state.questions=payload.questions;
   if(payload.cacBase) state.cacBase={...state.cacBase,...payload.cacBase,gaps:state.cacBase.gaps||[],feedback:state.cacBase.feedback||[],learningSuggestions:state.cacBase.learningSuggestions||[]};
@@ -1269,12 +1270,12 @@ function renderSchedule(){const e=activeEdition(),st=scheduleStats(e),items=(e.s
  <section class="panel">${panelHead('Feriados e restrições','Datas gerais da UFPA e feriados municipais conforme o campus selecionado.')}<div class="calendar-restriction-summary"><strong>${num(restrictedView.length)}</strong><span>datas exibidas · ${calendarCampusFilter==='general'?'calendário geral':calendarCampusFilter==='all'?'todos os campi':esc(calendarCampusFilter)}</span></div>${restrictedView.length?`<div class="suggestion-list">${restrictedView.slice(0,10).map(r=>`<div class="suggestion"><div style="flex:1"><strong>${localDate(r.date).toLocaleDateString('pt-BR')}</strong><div class="small">${esc(r.label)}</div><div class="micro">${esc(r.kind||'Calendário geral')}${r.campus?' · '+esc(r.campus):' · Todas as unidades'}</div></div>${admin&&r.source?.startsWith('Inserido')?`<button class="btn tiny danger" data-delete-restriction="${(e.restrictions||[]).indexOf(r)}">Remover</button>`:''}</div>`).join('')}</div>${restrictedView.length>10?`<details class="calendar-more-list"><summary>Ver mais ${num(restrictedView.length-10)} datas</summary><div class="suggestion-list">${restrictedView.slice(10).map(r=>`<div class="suggestion"><div><strong>${localDate(r.date).toLocaleDateString('pt-BR')}</strong><div class="small">${esc(r.label)}</div><div class="micro">${esc(r.kind||'Calendário geral')}${r.campus?' · '+esc(r.campus):' · Todas as unidades'}</div></div></div>`).join('')}</div></details>`:''}`:`<div class="empty">Nenhuma restrição disponível para este filtro.</div>`}${admin?'<div class="divider"></div><div class="form-grid"><div class="form-field"><label>Data da restrição</label><input id="restrictionDate" type="date" class="field" min="2027-01-01" max="2027-12-31"></div><div class="form-field"><label>Descrição</label><input id="restrictionLabel" class="field" placeholder="Ex.: feriado municipal"></div></div><button class="btn soft" id="addRestrictionBtn" style="margin-top:10px">＋ Adicionar restrição manual</button>':''}<div class="helper">Fonte das datas oficiais: Resolução n. 6.115 - CONSEPE, de 12.11.2026, Anexo I, páginas 2 e 3.</div></section></div>
  <section class="panel"><details><summary style="cursor:pointer;font-weight:800;font-size:12px">Lista completa de atividades (${num(items.length)})</summary><div style="margin-top:12px">${items.length?`<div class="table-wrap"><table><thead><tr><th>Data</th><th>Atividade</th><th>Equipe / responsável</th><th>Status</th><th>Observações</th><th></th></tr></thead><tbody>${items.map(x=>`<tr><td><strong>${eventRangeLabel(x)}</strong></td><td><span class="td-main">${esc(x.stage)}</span></td><td>${esc(x.team||'—')}${x.responsible?`<span class="td-sub">${esc(x.responsible)}</span>`:''}</td><td>${statusPill(x.status||'Planejada')}</td><td>${esc(x.notes||'—')}</td><td>${admin?`<button class="btn tiny" data-edit-schedule="${esc(x.id)}">Editar</button>`:'—'}</td></tr>`).join('')}</tbody></table></div>`:`<div class="empty">Nenhuma atividade cadastrada.</div>`}</div></details></section>`}
 
-function scheduleForm(item,initialDate=''){if(!isAdmin()){toast('Somente o usuário administrador pode modificar o cronograma.');return}const x=item||{date:initialDate||isoDate(calendarCursor||new Date(2027,0,1)),endDate:'',stage:'',team:'',responsible:'',status:'Planejada',notes:''};openModal(item?'Editar atividade':'Nova atividade',`<form id="scheduleForm"><div class="form-grid"><div class="form-field"><label>Data inicial *</label><input class="field" name="date" type="date" min="2027-01-01" max="2027-12-31" required value="${esc(x.date)}"></div><div class="form-field"><label>Data final (opcional)</label><input class="field" name="endDate" type="date" min="2027-01-01" max="2027-12-31" value="${esc(x.endDate||'')}"></div><div class="form-field"><label>Status</label><select class="select" name="status">${['Planejada','Em andamento','Concluída','Bloqueada'].map(v=>`<option ${v===(x.status||'Planejada')?'selected':''}>${v}</option>`).join('')}</select></div><div class="form-field full"><label>Atividade / evento *</label><input class="field" name="stage" required value="${esc(x.stage)}" placeholder="Ex.: Período de habilitação dos candidatos"></div><div class="form-field"><label>Equipe</label><input class="field" name="team" value="${esc(x.team)}" placeholder="Ex.: Equipe 01"></div><div class="form-field"><label>Responsável</label><input class="field" name="responsible" value="${esc(x.responsible)}" placeholder="Nome do analista"></div><div class="form-field full"><label>Observações / fonte</label><textarea class="textarea" name="notes" placeholder="Orientações, dependências, fonte do calendário...">${esc(x.notes)}</textarea></div></div></form>`,`<button class="btn" id="cancelSchedule">Cancelar</button><button class="btn primary" id="saveSchedule">Salvar atividade</button>`);document.getElementById('cancelSchedule').onclick=()=>document.getElementById('modal').close();document.getElementById('saveSchedule').onclick=()=>{const f=document.getElementById('scheduleForm'),button=document.getElementById('saveSchedule');if(!f||!f.reportValidity())return;if(button.dataset.saving==='1')return;const o=Object.fromEntries(new FormData(f).entries());if(!/^2027-\d{2}-\d{2}$/.test(o.date)){toast('Escolha uma data de 2027.');return;}if(o.endDate&&(!/^2027-\d{2}-\d{2}$/.test(o.endDate)||o.endDate<o.date)){toast('A data final deve ser de 2027 e igual ou posterior à inicial.');return;}o.stage=String(o.stage||'').trim();if(!o.stage){toast('Informe o nome da atividade.');f.elements.stage.focus();return;}if(!o.endDate||o.endDate===o.date)delete o.endDate;const e=activeEdition();if(!Array.isArray(e.schedule))e.schedule=[];const previousSchedule=clone(e.schedule);button.dataset.saving='1';button.disabled=true;try{if(item){Object.assign(item,o);if(!o.endDate)delete item.endDate}else{e.schedule.push({id:uid(),...o,createdAt:new Date().toISOString(),createdByUid:window.CACFirebase?.auth?.currentUser?.uid||currentUser()?.firebaseUid||''})}if(!saveState()){e.schedule=previousSchedule;delete button.dataset.saving;button.disabled=false;return}document.getElementById('modal').close();render();toast('Atividade salva no calendário.')}catch(err){e.schedule=previousSchedule;delete button.dataset.saving;button.disabled=false;toast(err.message||'Não foi possível salvar a atividade.')}}}
+function scheduleForm(item,initialDate=''){if(!isAdmin()){toast('Somente o usuário administrador pode modificar o cronograma.');return}const x=item||{date:initialDate||isoDate(calendarCursor||new Date(2027,0,1)),endDate:'',stage:'',team:'',responsible:'',status:'Planejada',notes:''};openModal(item?'Editar atividade':'Nova atividade',`<form id="scheduleForm"><div class="form-grid"><div class="form-field"><label>Data inicial *</label><input class="field" name="date" type="date" min="2027-01-01" max="2027-12-31" required value="${esc(x.date)}"></div><div class="form-field"><label>Data final (opcional)</label><input class="field" name="endDate" type="date" min="2027-01-01" max="2027-12-31" value="${esc(x.endDate||'')}"></div><div class="form-field"><label>Status</label><select class="select" name="status">${['Planejada','Em andamento','Concluída','Bloqueada'].map(v=>`<option ${v===(x.status||'Planejada')?'selected':''}>${v}</option>`).join('')}</select></div><div class="form-field full"><label>Atividade / evento *</label><input class="field" name="stage" required value="${esc(x.stage)}" placeholder="Ex.: Período de habilitação dos candidatos"></div><div class="form-field"><label>Equipe</label><input class="field" name="team" value="${esc(x.team)}" placeholder="Ex.: Equipe 01"></div><div class="form-field"><label>Responsável</label><input class="field" name="responsible" value="${esc(x.responsible)}" placeholder="Nome do analista"></div><div class="form-field full"><label>Observações / fonte</label><textarea class="textarea" name="notes" placeholder="Orientações, dependências, fonte do calendário...">${esc(x.notes)}</textarea></div></div></form>`,`<button class="btn" id="cancelSchedule">Cancelar</button><button class="btn primary" id="saveSchedule">Salvar atividade</button>`);document.getElementById('cancelSchedule').onclick=()=>document.getElementById('modal').close();document.getElementById('saveSchedule').onclick=()=>{const f=document.getElementById('scheduleForm'),button=document.getElementById('saveSchedule');if(!f||!f.reportValidity())return;if(button.dataset.saving==='1')return;const o=Object.fromEntries(new FormData(f).entries());o.updatedAt=new Date().toISOString();if(!/^2027-\d{2}-\d{2}$/.test(o.date)){toast('Escolha uma data de 2027.');return;}if(o.endDate&&(!/^2027-\d{2}-\d{2}$/.test(o.endDate)||o.endDate<o.date)){toast('A data final deve ser de 2027 e igual ou posterior à inicial.');return;}o.stage=String(o.stage||'').trim();if(!o.stage){toast('Informe o nome da atividade.');f.elements.stage.focus();return;}if(!o.endDate||o.endDate===o.date)delete o.endDate;const e=activeEdition();if(!Array.isArray(e.schedule))e.schedule=[];const previousSchedule=clone(e.schedule);button.dataset.saving='1';button.disabled=true;try{if(item){Object.assign(item,o);if(!o.endDate)delete item.endDate}else{e.schedule.push({id:uid(),...o,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),createdByUid:window.CACFirebase?.auth?.currentUser?.uid||currentUser()?.firebaseUid||''})}if(!saveState()){e.schedule=previousSchedule;delete button.dataset.saving;button.disabled=false;return}document.getElementById('modal').close();render();toast('Atividade salva no calendário.')}catch(err){e.schedule=previousSchedule;delete button.dataset.saving;button.disabled=false;toast(err.message||'Não foi possível salvar a atividade.')}}}
 async function extractPdf(file){if(!window.pdfjsLib)throw new Error('Leitor de PDF indisponível. Verifique sua conexão para carregar a biblioteca PDF.js.');pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';const bytes=await file.arrayBuffer();const pdf=await pdfjsLib.getDocument({data:bytes}).promise;let pages=[];for(let n=1;n<=pdf.numPages;n++){const p=await pdf.getPage(n);const content=await p.getTextContent();pages.push(content.items.map(i=>i.str).join(' '));}return {text:pages.join('\n\f\n'),pages:pdf.numPages}}
 async function extractPdfLines(file){if(!window.pdfjsLib)throw new Error('Leitor de PDF indisponível. Verifique sua conexão para carregar a biblioteca PDF.js.');pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';const bytes=await file.arrayBuffer(),pdf=await pdfjsLib.getDocument({data:bytes}).promise,lines=[];for(let n=1;n<=pdf.numPages;n++){const page=await pdf.getPage(n),content=await page.getTextContent(),items=content.items.filter(x=>String(x.str||'').trim()).map(x=>({text:String(x.str).trim(),x:Number(x.transform?.[4]||0),y:Number(x.transform?.[5]||0)})).sort((a,b)=>Math.abs(b.y-a.y)>2?b.y-a.y:a.x-b.x);let current=null;for(const item of items){if(!current||Math.abs(current.y-item.y)>2){current={y:item.y,items:[item]};lines.push({page:n,items:current.items})}else current.items.push(item)} }return {lines:lines.map(x=>({page:x.page,text:x.items.sort((a,b)=>a.x-b.x).map(y=>y.text).join(' ').replace(/\s+/g,' ').trim()})).filter(x=>x.text),pages:pdf.numPages}}
 function findCalendarSuggestions(input){const lines=(Array.isArray(input)?input.map(x=>typeof x==='string'?{text:x,page:null}:{text:String(x.text||''),page:x.page||null}):String(input||'').split(/\n|\f/).map(text=>({text,page:null}))).map(x=>({text:String(x.text||'').trim(),page:x.page})).filter(x=>x.text),out=[],months={janeiro:'01',fevereiro:'02',março:'03',marco:'03',abril:'04',maio:'05',junho:'06',julho:'07',agosto:'08',setembro:'09',outubro:'10',novembro:'11',dezembro:'12'};const dateRx=/\b(\d{1,2})[/.\-](\d{1,2})[/.\-](2027)\b/g,extRx=/\b(\d{1,2})\s+de\s+(janeiro|fevereiro|março|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\s+(?:de\s+)?2027\b/ig;for(let index=0;index<lines.length;index++){const row=lines[index],line=row.text;let m,found=[];dateRx.lastIndex=0;while((m=dateRx.exec(line))!==null){const month=Number(m[2]),day=Number(m[1]),date=new Date(2027,month-1,day,12);if(month>=1&&month<=12&&day>=1&&day<=31&&date.getMonth()===month-1)found.push({date:`2027-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`,token:m[0]})}extRx.lastIndex=0;while((m=extRx.exec(line))!==null){const month=months[m[2].toLowerCase()],day=Number(m[1]),date=new Date(2027,Number(month)-1,day,12);if(month&&day>=1&&day<=31&&date.getMonth()===Number(month)-1)found.push({date:`2027-${month}-${String(day).padStart(2,'0')}`,token:m[0]})}for(const hit of found){let label=line.replace(hit.token,' ').replace(/[|•·–—]+/g,' ').replace(/\s+/g,' ').trim();if(label.length<5){const prev=lines[index-1]?.text||'',next=lines[index+1]?.text||'';label=[prev,next].find(x=>x.length>5&&!/\b\d{1,2}[/.\-]\d{1,2}[/.\-]2027\b/.test(x))||label}label=label.replace(/^[:;,.\-\s]+|[:;,.\-\s]+$/g,'').slice(0,190);if(!label)label='Evento do calendário acadêmico';const type=/feriado|ponto facultativo|recesso|suspens[aã]o|facultativo|sem expediente|sem aulas/i.test(label)?'restriction':'event';if(!out.some(x=>x.date===hit.date&&normalizeSearch(x.label)===normalizeSearch(label)))out.push({date:hit.date,label,type,page:row.page})}}return out}
 function handleCalendarImport(){const inp=document.createElement('input');inp.type='file';inp.accept='.pdf,application/pdf';inp.onchange=async()=>{const f=inp.files[0];if(!f)return;try{toast('Lendo calendário acadêmico...');const x=await extractPdfLines(f),allText=x.lines.map(z=>z.text).join(' '),isOfficial=/calendario academico da universidade federal do para de 2027/i.test(normalizeSearch(allText));const sug=isOfficial?UFPA_2027_RESTRICTIONS.map(z=>({...z,type:'restriction'})):findCalendarSuggestions(x.lines);if(!sug.length){toast('Não identifiquei datas de 2027 com atividades no texto do PDF. Verifique se o documento tem texto selecionável.');return;}openCalendarSuggestions(sug,f.name)}catch(e){toast(e.message)}};inp.click()}
-function openCalendarSuggestions(items,fileName){const eventCount=items.filter(x=>x.type==='event').length,restrictionCount=items.length-eventCount;openModal('Revisar calendário importado',`<p class="small muted">O leitor encontrou ${num(items.length)} data(s) no arquivo <strong>${esc(fileName)}</strong>. Eventos acadêmicos entram no calendário; feriados e suspensões entram em restrições. Confira o texto e marque apenas o que corresponde ao documento.</p><div class="helper" style="margin-bottom:10px">${num(eventCount)} evento(s) · ${num(restrictionCount)} restrição(ões)</div><div class="suggestion-list">${items.map((x,i)=>`<div class="suggestion"><input type="checkbox" checked id="sug${i}" data-sug="${i}"><label for="sug${i}"><strong>${localDate(x.date).toLocaleDateString('pt-BR')} · ${x.type==='restriction'?'Restrição':'Evento'}</strong><br>${esc(x.label)}${x.page?`<br><small>Página ${num(x.page)}</small>`:''}</label></div>`).join('')}</div>`,`<button class="btn" id="cancelSuggestions">Cancelar</button><button class="btn primary" id="confirmSuggestions">Adicionar selecionados</button>`);document.getElementById('cancelSuggestions').onclick=()=>document.getElementById('modal').close();document.getElementById('confirmSuggestions').onclick=()=>{const e=activeEdition();let events=0,restrictions=0;items.forEach((x,i)=>{if(!document.getElementById('sug'+i)?.checked)return;if(x.type==='restriction'){if(!e.restrictions.some(r=>r.date===x.date&&normalizeSearch(r.label)===normalizeSearch(x.label)&&(r.campus||'')===(x.campus||''))){e.restrictions.push({date:x.date,label:x.label,source:x.source||fileName,campus:x.campus||'',kind:x.kind||'Feriado / ponto facultativo'});restrictions++}}else if(!e.schedule.some(r=>r.date===x.date&&normalizeSearch(r.stage)===normalizeSearch(x.label))){e.schedule.push({id:uid(),date:x.date,stage:x.label,team:'Calendário acadêmico',responsible:'',status:'Planejada',notes:`Importado de ${fileName}${x.page?' · página '+x.page:''}`});events++}});saveState();document.getElementById('modal').close();calendarCursor=new Date(2027,0,1);if(items.length){const first=items.find(x=>x.type==='event');if(first)calendarCursor=localDate(first.date)}render();toast(`${events} evento(s) e ${restrictions} restrição(ões) adicionados.`)}}
+function openCalendarSuggestions(items,fileName){const eventCount=items.filter(x=>x.type==='event').length,restrictionCount=items.length-eventCount;openModal('Revisar calendário importado',`<p class="small muted">O leitor encontrou ${num(items.length)} data(s) no arquivo <strong>${esc(fileName)}</strong>. Eventos acadêmicos entram no calendário; feriados e suspensões entram em restrições. Confira o texto e marque apenas o que corresponde ao documento.</p><div class="helper" style="margin-bottom:10px">${num(eventCount)} evento(s) · ${num(restrictionCount)} restrição(ões)</div><div class="suggestion-list">${items.map((x,i)=>`<div class="suggestion"><input type="checkbox" checked id="sug${i}" data-sug="${i}"><label for="sug${i}"><strong>${localDate(x.date).toLocaleDateString('pt-BR')} · ${x.type==='restriction'?'Restrição':'Evento'}</strong><br>${esc(x.label)}${x.page?`<br><small>Página ${num(x.page)}</small>`:''}</label></div>`).join('')}</div>`,`<button class="btn" id="cancelSuggestions">Cancelar</button><button class="btn primary" id="confirmSuggestions">Adicionar selecionados</button>`);document.getElementById('cancelSuggestions').onclick=()=>document.getElementById('modal').close();document.getElementById('confirmSuggestions').onclick=()=>{const e=activeEdition();let events=0,restrictions=0;items.forEach((x,i)=>{if(!document.getElementById('sug'+i)?.checked)return;if(x.type==='restriction'){if(!e.restrictions.some(r=>r.date===x.date&&normalizeSearch(r.label)===normalizeSearch(x.label)&&(r.campus||'')===(x.campus||''))){e.restrictions.push({date:x.date,label:x.label,source:x.source||fileName,campus:x.campus||'',kind:x.kind||'Feriado / ponto facultativo'});restrictions++}}else if(!e.schedule.some(r=>r.date===x.date&&normalizeSearch(r.stage)===normalizeSearch(x.label))){e.schedule.push({id:uid(),date:x.date,stage:x.label,team:'Calendário acadêmico',responsible:'',status:'Planejada',notes:`Importado de ${fileName}${x.page?' · página '+x.page:''}`,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()});events++}});saveState();document.getElementById('modal').close();calendarCursor=new Date(2027,0,1);if(items.length){const first=items.find(x=>x.type==='event');if(first)calendarCursor=localDate(first.date)}render();toast(`${events} evento(s) e ${restrictions} restrição(ões) adicionados.`)}}
 function exportCsv(filename,rows){const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\r\n');downloadBlob('\ufeff'+csv,'text/csv;charset=utf-8',filename)}
 function downloadBlob(content,mime,name){const blob=content instanceof Blob?content:new Blob([content],{type:mime});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.click();URL.revokeObjectURL(url)}
 function exportSchedule(){
@@ -3061,10 +3062,10 @@ function renderChatWidget(){
  launcher.querySelector('#chatLaunchBtn').onclick=()=>{chatWidgetOpen=!chatWidgetOpen;renderChatWidget();if(chatWidgetOpen)setTimeout(()=>document.getElementById('chatInput')?.focus(),30)};
  widget.classList.toggle('hidden',!chatWidgetOpen);if(!chatWidgetOpen)return;
  const e=activeEdition(),history=e.chatHistory||[];
- widget.innerHTML=`<div class="chat-widget-head"><div class="cac-head-main"><div class="cac-mark">CAC</div><div style="min-width:0"><div class="chat-widget-title">CAC · Central de Análise</div><div class="chat-widget-sub">Assistente operacional · edital, dados da Central e fontes oficiais</div><div class="cac-source-status">${num(editionKnowledgeSources(e).length)} fonte(s) documental(is) · base local</div></div></div><div class="chat-widget-actions"><button type="button" id="clearChatBtn" title="Limpar conversa" aria-label="Limpar conversa" ${chatBusy?'disabled':''}>⌫</button><button type="button" id="closeChatBtn" title="Fechar" aria-label="Fechar">×</button></div></div><div class="chat-widget-messages" id="chatMessages">${history.length?history.slice(-35).map(renderMessage).join(''):`<div class="cac-welcome"><div class="cac-answer-kicker">CAC · Assistente da equipe</div><div class="cac-welcome-title">Olá! Como posso ajudar?</div><p>Podemos conversar normalmente. Quando você perguntar sobre o edital, documentos por cota, procedimentos ou cursos, vou consultar a base e indicar referências verificáveis.</p><small>Para dúvidas normativas, a resposta considera o edital ativo, PDFs complementares e páginas oficiais cadastradas, sempre distinguindo a fonte e sua data.</small></div>`}</div>${chatPendingAttachment?`<div class="cac-attachment-preview"><span>📎</span><div><strong>${esc(chatPendingAttachment.name)}</strong><small>${formatFileSize(chatPendingAttachment.size)} · uso temporário nesta pergunta</small></div><button type="button" id="removeChatAttachment" aria-label="Remover anexo">×</button></div>`:''}<div class="cac-attachment-status" id="chatAttachmentStatus">${chatPendingAttachment?'Arquivo anexado temporariamente. Não será salvo na base permanente.':'PDF, Excel, Word (.docx), TXT, JPG ou PNG · até 15 MB'}</div><form class="chat-widget-compose" id="chatForm"><label class="cac-attach-btn" for="chatAttachmentInput" title="Anexar arquivo" aria-label="Anexar arquivo">📎</label><input id="chatAttachmentInput" type="file" accept=".pdf,.xlsx,.xls,.docx,.doc,.txt,.jpg,.jpeg,.png,application/pdf,text/plain,image/jpeg,image/png" hidden ${chatBusy?'disabled':''}><input id="chatInput" class="field" placeholder="Escreva sua pergunta para o CAC..." autocomplete="off" aria-label="Pergunta para o CAC" ${chatBusy?'disabled':''}><button class="btn primary" type="submit" ${chatBusy?'disabled':''}>${chatBusy?'Consultando…':'Enviar'}</button></form>`;
+ widget.innerHTML=`<div class="chat-widget-head"><div class="cac-head-main"><div class="cac-mark">CAC</div><div style="min-width:0"><div class="chat-widget-title">CAC · Central de Análise</div><div class="chat-widget-sub">Motor de consulta inteligente · base de conhecimento, dados da Central e fontes oficiais</div><div class="cac-source-status">${num(editionKnowledgeSources(e).length)} fonte(s) documental(is) · base local</div><div class="micro" id="cacCloudSyncStatus" style="margin-top:3px;color:var(--muted)">${window.CACCloud?.status?.connected?'Nuvem conectada':currentUser()?.firebaseUid?'Nuvem aguardando autenticação':'Conta local · sem sincronização entre dispositivos'}</div></div></div><div class="chat-widget-actions"><button type="button" id="clearChatBtn" title="Limpar conversa" aria-label="Limpar conversa" ${chatBusy?'disabled':''}>⌫</button><button type="button" id="closeChatBtn" title="Fechar" aria-label="Fechar">×</button></div></div><div class="chat-widget-messages" id="chatMessages">${history.length?history.slice(-35).map(renderMessage).join(''):`<div class="cac-welcome"><div class="cac-answer-kicker">CAC · Assistente da equipe</div><div class="cac-welcome-title">Olá! Como posso ajudar?</div><p>Posso consultar regras do edital, documentos por cota, procedimentos, cursos e quantitativos. As respostas são montadas a partir da base de conhecimento, dos dados cadastrados e das fontes documentais indexadas.</p><small>Para dúvidas normativas, a resposta considera o edital ativo, PDFs complementares e páginas oficiais cadastradas, sempre distinguindo a fonte e sua data.</small></div>`}</div>${chatPendingAttachment?`<div class="cac-attachment-preview"><span>📎</span><div><strong>${esc(chatPendingAttachment.name)}</strong><small>${formatFileSize(chatPendingAttachment.size)} · uso temporário nesta pergunta</small></div><button type="button" id="removeChatAttachment" aria-label="Remover anexo">×</button></div>`:''}<div class="cac-attachment-status" id="chatAttachmentStatus">${chatPendingAttachment?'Arquivo anexado temporariamente. Não será salvo na base permanente.':'PDF, Excel, Word (.docx), TXT, JPG ou PNG · até 15 MB'}</div><form class="chat-widget-compose" id="chatForm"><label class="cac-attach-btn" for="chatAttachmentInput" title="Anexar arquivo" aria-label="Anexar arquivo">📎</label><input id="chatAttachmentInput" type="file" accept=".pdf,.xlsx,.xls,.docx,.doc,.txt,.jpg,.jpeg,.png,application/pdf,text/plain,image/jpeg,image/png" hidden ${chatBusy?'disabled':''}><input id="chatInput" class="field" placeholder="Escreva sua pergunta para o CAC..." autocomplete="off" aria-label="Pergunta para o CAC" ${chatBusy?'disabled':''}><button class="btn primary" type="submit" ${chatBusy?'disabled':''}>${chatBusy?'Consultando…':'Enviar'}</button></form>`;
  const box=document.getElementById('chatMessages');if(chatBusy&&history.length&&history[history.length-1].role==='user'){const pending=cacElement('div','message bot',box);pending.innerHTML='<article class="cac-answer"><div class="cac-answer-kicker">CAC · Central de Análise</div><div class="cac-thinking">Analisando os documentos <span class="cac-thinking-dot"></span><span class="cac-thinking-dot"></span><span class="cac-thinking-dot"></span></div></article>';}box.scrollTop=box.scrollHeight;
  document.getElementById('closeChatBtn').onclick=()=>{chatWidgetOpen=false;renderChatWidget()};
- document.getElementById('clearChatBtn').onclick=()=>{if(confirm('Limpar a conversa deste edital?')){activeEdition().chatHistory=[];saveState();renderChatWidget()}};
+  document.getElementById('clearChatBtn').onclick=()=>{if(confirm('Limpar a conversa deste edital?')){activeEdition().chatHistory=[];saveState();renderChatWidget()}};
  document.getElementById('chatForm').onsubmit=ev=>{ev.preventDefault();sendChat()};
  const attachmentInput=document.getElementById('chatAttachmentInput');if(attachmentInput)attachmentInput.onchange=()=>selectTemporaryChatFile(attachmentInput.files?.[0]);
  document.getElementById('removeChatAttachment')?.addEventListener('click',removeTemporaryChatFile);
@@ -3118,7 +3119,16 @@ async function sendChat(q){
  try{
   await chatDelay(400);
   const liveAnswer=attachment?null:await cacOfficialStatusAnswer(q);
-  const answer=liveAnswer||answerFromKnowledge(q,attachment);
+  let answer=liveAnswer||answerFromKnowledge(q,attachment);
+  // Recuperação complementar determinística: consulta os PDFs, textos e links indexados
+  // sempre que a resposta estruturada não encontrar evidência suficiente.
+  if(!attachment&&(answer.unresolved||Number(answer.confidence??1)<.55)){
+   try{
+    const hits=searchEditionKnowledge(q,edition);
+    const retrieved=cacSearchResultAnswer(hits,{minScore:1.05,minCoverage:.12,minMatches:1,scoreWindow:2.8});
+    if(retrieved&&(answer.unresolved||Number(retrieved.confidence??0)>Number(answer.confidence??0)))answer=retrieved;
+   }catch(retrievalError){console.warn('Busca documental complementar indisponível; mantendo a resposta estruturada:',retrievalError);}
+  }
   if(answer.unresolved||Number(answer.confidence??1)<0.45){const safeSuggestions=(Array.isArray(answer.suggestions)&&answer.suggestions.length?answer.suggestions:cacSuggestedQuestionsFor(q)).slice(0,6);answer.suggestions=safeSuggestions;cacAddGap(q,answer.unresolved?'O mecanismo não encontrou evidência suficiente nas fontes cadastradas.':'A resposta foi localizada com baixa confiança e precisa de revisão.',safeSuggestions);}
   if(box){const pending=box.querySelector('.message.bot:last-child');if(pending)await streamCACAnswer(pending,answer,messageId,box)}
   const botEntry={id:messageId,role:'bot',text:answer.intro||'',answer,sources:answer.sources||[],createdAt:new Date().toISOString()};edition.chatHistory.push(botEntry);edition.chatHistory=edition.chatHistory.slice(-10);saveState();window.CACCloud?.saveChatMessage?.(edition.id,botEntry).catch(err=>console.warn('Resposta mantida localmente; sincronização do chat pendente:',err));
@@ -3468,7 +3478,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&currentUs
 render();if(currentUser())startIdleLogout(false);
 </script>
 <script>
-/* CAC relational intelligence layer — Central de Análise v1.4.
+/* CAC relational intelligence layer — Central de Análise v1.4.3
    Extends the existing deterministic engine without changing authentication,
    Firestore listeners, schedule, training ranking or checkpoint storage. */
 (function(){
@@ -3735,6 +3745,13 @@ render();if(currentUser())startIdleLogout(false);
  const wrappedAnswer=function(query,temporaryAttachment=null){
   if(temporaryAttachment)return baseAnswer.call(this,query,temporaryAttachment);
   const expanded=typeof cacExpandFollowupQuery==='function'?cacExpandFollowupQuery(query,typeof cacPreviousUserQuestion==='function'?cacPreviousUserQuestion():''):query;
+  const focusedText=norm(expanded);
+  const asksSchoolAxis=/(cota.{0,18}(escola|escolar)|escola.{0,18}(cota|publica)|requisito escolar|ensino medio.{0,25}publica)/.test(focusedText);
+  const asksIncomeAxis=/(cota.{0,18}(renda|baixa renda)|renda familiar|criterio de renda|renda per capita)/.test(focusedText);
+  const asksBothAxes=asksSchoolAxis&&asksIncomeAxis;
+  const asksDefinitionAxis=/(o que e|o que significa|conceito|explique|defina|me explique|fale sobre|qual e|quais sao)/.test(focusedText)||/^(cota escola|cota escolar|cota de escola|cota renda|cota de renda)$/.test(focusedText);
+  if(asksDefinitionAxis&&!asksBothAxes&&asksSchoolAxis){const d=CAC_FOCUSED_DEFINITIONS.school;return cacMake(d.title,d.intro,[{heading:d.heading,items:d.items}],d.note,d.sources,{confidence:1,suggestions:d.suggestions});}
+  if(asksDefinitionAxis&&!asksBothAxes&&asksIncomeAxis){const d=CAC_FOCUSED_DEFINITIONS.income;return cacMake(d.title,d.intro,[{heading:d.heading,items:d.items}],d.note,d.sources,{confidence:1,suggestions:d.suggestions});}
   const plan=relationalIntent(expanded,activeEdition().courses||[]);
   let answer=null;
   if(plan.primaryIntent==='quota-quantity'||plan.primaryIntent==='course-inventory')answer=relationalQueryAnswer(expanded,plan);
@@ -3822,6 +3839,9 @@ render();if(currentUser())startIdleLogout(false);
   add('Definição de cota renda responde somente sobre renda',!!incomeDefinition&&incomeText.includes('renda familiar bruta mensal per capita')&&!/escola publica|ensino medio/.test(incomeText));
   const schoolDefinition=answerFromKnowledge('O que é cota escola?'),schoolText=normalizeSearch([schoolDefinition?.title,schoolDefinition?.intro,...(schoolDefinition?.sections||[]).flatMap(x=>[x.heading,...(x.items||[])] )].join(' '));
   add('Definição de cota escola responde somente sobre escola',!!schoolDefinition&&schoolText.includes('ensino medio em escola publica')&&!/renda familiar|per capita|rendimento/.test(schoolText));
+  ['O que é a cota escola?','Explique a cota escolar','O que significa cota de escola pública?'].forEach((question,index)=>{const result=answerFromKnowledge(question),body=normalizeSearch([result?.title,result?.intro,...(result?.sections||[]).flatMap(x=>[x.heading,...(x.items||[])])].join(' '));add(`Variação de pergunta escolar ${index+1} reconhecida`,body.includes('ensino medio em escola publica')&&!/renda familiar|per capita|rendimento/.test(body));});
+  const documentFallback=cacSearchResultAnswer(searchEditionKnowledge('cota escola pública ensino médio integralmente',activeEdition()),{minScore:1.05,minCoverage:.12,minMatches:1,scoreWindow:2.8});
+  add('Busca documental complementar funciona sem IA generativa',!!documentFallback&&Array.isArray(documentFallback.sources)&&documentFallback.sources.length>0,'Recuperação determinística nos documentos e fontes indexados.');
   const workbookEdition=activeEdition(),workbookCatalog=mergeCourseCatalog(workbookEdition.courses||[],workbookEdition.quotaTable||[]),workbookQuotaKeys=['AC','E','EPCD','EQ','EPPI','ER','ERPCD','ERQ','ERPPI'];
   const workbookTotals=quotaTotals(workbookCatalog).total,workbookSumsOk=workbookQuotaKeys.every(k=>Number(workbookTotals[k]||0)===workbookCatalog.reduce((sum,c)=>sum+Number(c.cotas?.[k]||0),0));
   add('Integridade dos quantitativos que alimentam a planilha Excel',workbookCatalog.length>0&&workbookSumsOk,`${workbookCatalog.length} ofertas consolidadas; somatórios das 9 modalidades conferidos.`);
@@ -3875,6 +3895,18 @@ render();if(currentUser())startIdleLogout(false);
  window.CACRelationalEngine={version:'1.4',ready:true,paraphraseCases:100};
 })();
 
+</script>
+
+<!-- CAC cloud status: feedback visual da sincronização, sem modelo generativo externo ou local. -->
+<script>
+window.CACCloudStatusChanged = info => {
+ const el=document.getElementById('cacCloudSyncStatus');
+ if(!el)return;
+ const labels={offline:'Nuvem desconectada',connected:'Nuvem conectada',syncing:'Nuvem: sincronizando…',synced:'Nuvem: dados salvos',error:'Nuvem: falha na sincronização'};
+ el.textContent=labels[info?.state]||'Nuvem aguardando autenticação';
+ el.title=info?.message||'';
+ el.style.color=info?.state==='error'?'var(--danger)':info?.state==='synced'?'var(--green)':'var(--muted)';
+};
 </script>
 
 <!-- Firebase: App, Authentication, Realtime Database e Analytics. -->
@@ -3942,17 +3974,21 @@ render();if(currentUser())startIdleLogout(false);
 
     // Firestore: sincronização seletiva e em tempo real. Nunca envia senhas, hashes ou segredos locais.
     let cloudUid = null, cloudAdmin = false, cloudUnsubs = [], cloudSyncTimer = null, cloudPushInFlight = false;
+    let cloudSyncState='offline',cloudSyncMessage='';
+    let chatWriteQueue=Promise.resolve(),scheduleWriteQueue=Promise.resolve();
+    const setCloudSyncState=(value,message='')=>{cloudSyncState=value;cloudSyncMessage=String(message||'').slice(0,220);window.CACCloudStatusChanged?.({state:cloudSyncState,message:cloudSyncMessage,connected:signed()&&cloudStarted});};
     let lastSharedPayload = '', lastOwnScheduleIds = new Set(), lastSchedulePayloads = new Map(), lastRemoteScheduleIds = new Set(), scheduleSnapshotReady = false, cloudStarted = false;
     const CLOUD_STATE_ID = 'central-analise';
     const clean = value => JSON.parse(JSON.stringify(value ?? null));
     const safeName = value => String(value || '').slice(0,120);
-    const stopCloud = (recordLogout=true) => { const leavingUid=cloudUid;if(recordLogout&&leavingUid&&auth.currentUser?.uid===leavingUid&&firestore){const eventId=`${leavingUid}_${Date.now()}_out`;setDoc(doc(firestore,'accessEvents',eventId),{uid:leavingUid,email:auth.currentUser.email||'',event:'logout',client:'Central de Análise',createdAt:serverTimestamp()}).catch(err=>console.warn('Não foi possível registrar a saída:',err));}cloudUnsubs.forEach(fn=>{try{fn()}catch(_){}});cloudUnsubs=[];cloudUid=null;cloudAdmin=false;cloudStarted=false;lastOwnScheduleIds=new Set();lastSchedulePayloads=new Map();lastRemoteScheduleIds=new Set();scheduleSnapshotReady=false;window.CACAccessEvents=[];if(cloudSyncTimer)clearTimeout(cloudSyncTimer);cloudSyncTimer=null; };
+    const stopCloud = (recordLogout=true) => { const leavingUid=cloudUid;if(recordLogout&&leavingUid&&auth.currentUser?.uid===leavingUid&&firestore){const eventId=`${leavingUid}_${Date.now()}_out`;setDoc(doc(firestore,'accessEvents',eventId),{uid:leavingUid,email:auth.currentUser.email||'',event:'logout',client:'Central de Análise',createdAt:serverTimestamp()}).catch(err=>console.warn('Não foi possível registrar a saída:',err));}cloudUnsubs.forEach(fn=>{try{fn()}catch(_){}});cloudUnsubs=[];cloudUid=null;cloudAdmin=false;cloudStarted=false;lastOwnScheduleIds=new Set();lastSchedulePayloads=new Map();lastRemoteScheduleIds=new Set();scheduleSnapshotReady=false;window.CACAccessEvents=[];setCloudSyncState('offline','Sessão Firebase desconectada.');if(cloudSyncTimer)clearTimeout(cloudSyncTimer);cloudSyncTimer=null; };
     const localState = () => window.CACGetLocalState?.() || null;
     const signed = () => !!(auth.currentUser && cloudUid && auth.currentUser.uid===cloudUid);
     const sharedPayload = () => {
       const st=localState();if(!st)return null;
       const copy=clean({schemaVersion:1,activeEditionId:st.activeEditionId,editions:st.editions||[],questions:st.questions||[],settings:st.settings||{},cacBase:{faqs:st.cacBase?.faqs||[]}});
-      (copy.editions||[]).forEach(e=>{delete e.chatHistory;});
+      // O cronograma é sincronizado exclusivamente por scheduleEvents, evitando que um snapshot antigo sobrescreva alterações recentes.
+      (copy.editions||[]).forEach(e=>{delete e.chatHistory;delete e.schedule;});
       return copy;
     };
     const splitText = (value,max=170000) => { const parts=[];for(let i=0;i<value.length;i+=max)parts.push(value.slice(i,i+max));return parts.length?parts:['{}']; };
@@ -3960,13 +3996,13 @@ render();if(currentUser())startIdleLogout(false);
       if(!signed()||!cloudAdmin||cloudPushInFlight)return;
       const payload=sharedPayload();if(!payload)return;
       const serialized=JSON.stringify(payload);if(serialized===lastSharedPayload)return;
-      cloudPushInFlight=true;
+      cloudPushInFlight=true;setCloudSyncState('syncing','Publicando dados compartilhados…');
       try{
         const chunks=splitText(serialized),partsRef=collection(firestore,'sharedState',CLOUD_STATE_ID,'parts'),existing=await getDocs(partsRef),batch=writeBatch(firestore);
         chunks.forEach((chunk,index)=>batch.set(doc(partsRef,`part-${String(index).padStart(4,'0')}`),{index,total:chunks.length,payload:chunk,updatedBy:cloudUid,updatedAt:serverTimestamp()}));
         existing.docs.forEach(d=>{const n=Number(String(d.id).replace('part-',''));if(!Number.isFinite(n)||n>=chunks.length)batch.delete(d.ref)});
-        await batch.commit();lastSharedPayload=serialized;
-      }catch(err){console.warn('Não foi possível sincronizar os dados compartilhados:',err);window.toast?.('Dados locais preservados. A sincronização compartilhada falhou; confira as regras do Firestore.');}
+        await batch.commit();lastSharedPayload=serialized;setCloudSyncState('synced','Dados compartilhados salvos no Firestore.');
+      }catch(err){setCloudSyncState('error',err?.message||'Falha ao publicar dados compartilhados.');console.warn('Não foi possível sincronizar os dados compartilhados:',err);window.toast?.('Dados locais preservados. A sincronização compartilhada falhou; confira as regras do Firestore.');}
       finally{cloudPushInFlight=false;}
     }
     function scheduleStateSync(){
@@ -3974,23 +4010,32 @@ render();if(currentUser())startIdleLogout(false);
       if(cloudAdmin){if(cloudSyncTimer)clearTimeout(cloudSyncTimer);cloudSyncTimer=setTimeout(()=>uploadSharedState(),900);}
       queueOwnScheduleSync();
     }
-    async function queueOwnScheduleSync(){
-      if(!signed()||!cloudAdmin)return;
+    function queueOwnScheduleSync(){
+      if(!signed()||!cloudAdmin)return Promise.resolve(false);
+      const run=async()=>{
+      if(!signed()||!cloudAdmin)return false;
       const st=localState();if(!st)return;
       const items=(st.editions||[]).flatMap(e=>(e.schedule||[]).map(x=>({...x,editionId:e.id}))).filter(x=>!!cloudAdmin);
       const keep=new Set(items.map(x=>String(x.id)));
       try{
+        setCloudSyncState('syncing','Sincronizando cronograma…');
         for(const item of items){
           const id=String(item.id||'');if(!id)continue;
           const ref=doc(firestore,'scheduleEvents',id);
-          const eventPayload={eventId:id,editionId:String(item.editionId||''),ownerUid:cloudUid,stage:safeName(item.stage),date:String(item.date||''),endDate:String(item.endDate||''),team:safeName(item.team),responsible:safeName(item.responsible),status:safeName(item.status),notes:String(item.notes||'').slice(0,5000),createdAt:String(item.createdAt||new Date().toISOString())};
-          const signature=JSON.stringify(eventPayload);if(lastSchedulePayloads.get(id)===signature){lastOwnScheduleIds.add(id);continue;}
+          const eventPayload={eventId:id,editionId:String(item.editionId||''),ownerUid:cloudUid,stage:safeName(item.stage),date:String(item.date||''),endDate:String(item.endDate||''),team:safeName(item.team),responsible:safeName(item.responsible),status:safeName(item.status),notes:String(item.notes||'').slice(0,5000),createdAt:String(item.createdAt||new Date().toISOString()),updatedAt:String(item.updatedAt||new Date().toISOString())};
+          const signature=JSON.stringify({...eventPayload,updatedAt:undefined});if(lastSchedulePayloads.get(id)===signature){lastOwnScheduleIds.add(id);continue;}
           await setDoc(ref,{...eventPayload,updatedAt:serverTimestamp()},{merge:true});lastSchedulePayloads.set(id,signature);
         }
         for(const id of [...lastOwnScheduleIds])if(!keep.has(id)){await deleteDoc(doc(firestore,'scheduleEvents',id)).catch(()=>{});lastOwnScheduleIds.delete(id);}
         items.forEach(x=>lastOwnScheduleIds.add(String(x.id)));
-      }catch(err){console.warn('Cronograma ainda não sincronizado:',err);}
+        setCloudSyncState('synced','Cronograma sincronizado com o Firestore.');
+      }catch(err){setCloudSyncState('error',err?.message||'Falha ao sincronizar cronograma.');console.warn('Cronograma ainda não sincronizado:',err);}
+          };
+      const queued=scheduleWriteQueue.then(run,run);
+      scheduleWriteQueue=queued.catch(err=>console.warn('Fila de sincronização do cronograma recuperada após falha:',err));
+      return queued;
     }
+
     async function migrateLegacyLocalRecords(){
       if(!signed()||!cloudAdmin)return;
       const st=localState();if(!st)return;
@@ -4023,6 +4068,43 @@ render();if(currentUser())startIdleLogout(false);
         if(!knownReviews.has(reviewId)&&Array.isArray(a.review)&&a.review.length<=200)jobs.push({ref:doc(firestore,'trainingReviews',reviewId),data:{ownerUid,attemptId,editionId:String(st.activeEditionId||''),review:clean(a.review),createdAt:serverTimestamp()}});
       });
       if(jobs.length)await batchWrite(jobs);
+    }
+
+    async function migrateLegacyChatHistory(){
+      if(!signed())return;
+      const st=localState();if(!st)return;
+      const historyRef=collection(firestore,'users',cloudUid,'chatHistory');
+      const remote=await getDocs(query(historyRef,limit(1000)));
+      const known=new Set(remote.docs.map(d=>d.id));
+      for(const edition of (st.editions||[])){
+        const messages=(edition.chatHistory||[]).slice(-10);
+        const missing=messages.filter(m=>m?.id&&!known.has(String(m.id)));
+        for(const message of missing){
+          const payload={id:String(message.id),editionId:String(edition.id||''),role:message.role==='bot'?'bot':'user',text:String(message.text||'').slice(0,30000),createdAt:String(message.createdAt||new Date().toISOString())};
+          if(message.answer)payload.answer=clean(message.answer);
+          if(message.sources)payload.sources=clean(message.sources).slice(0,30);
+          if(message.attachment)payload.attachment={name:safeName(message.attachment.name),size:Number(message.attachment.size)||0,type:safeName(message.attachment.type)};
+          await setDoc(doc(historyRef,payload.id),payload,{merge:false});known.add(payload.id);
+        }
+        if(messages.length){
+          const localLatest=messages.slice().sort((a,b)=>String(a.createdAt||'').localeCompare(String(b.createdAt||''))).at(-1);
+          const remoteLatest=remote.docs.map(d=>d.data()).filter(m=>String(m.editionId||'')===String(edition.id||'')).sort((a,b)=>String(a.createdAt||'').localeCompare(String(b.createdAt||''))).at(-1);
+          if(!remoteLatest||String(localLatest?.createdAt||'')>=String(remoteLatest.createdAt||''))await saveChatMessage(edition.id,localLatest);
+          else await pruneCloudChatHistory(edition.id);
+        }
+      }
+    }
+
+    async function migrateLegacySchedule(){
+      if(!signed()||!cloudAdmin)return;
+      const st=localState();if(!st)return;
+      const remote=await getDocs(query(collection(firestore,'scheduleEvents'),limit(1000)));
+      const known=new Set(remote.docs.map(d=>d.id));
+      for(const edition of (st.editions||[]))for(const item of (edition.schedule||[])){
+        const id=String(item?.id||'');if(!id||known.has(id))continue;
+        const payload={eventId:id,editionId:String(edition.id||''),ownerUid:cloudUid,stage:safeName(item.stage),date:String(item.date||''),endDate:String(item.endDate||''),team:safeName(item.team),responsible:safeName(item.responsible),status:safeName(item.status),notes:String(item.notes||'').slice(0,5000),createdAt:String(item.createdAt||new Date().toISOString()),updatedAt:serverTimestamp()};
+        await setDoc(doc(firestore,'scheduleEvents',id),payload,{merge:false});known.add(id);
+      }
     }
 
     async function seedLocalKnowledgeToCloud(){
@@ -4080,8 +4162,9 @@ render();if(currentUser())startIdleLogout(false);
       const profile={uid:cloudUid,email,name:safeName(existingProfile.name||localProfile?.name||fallbackName),nickname:safeName(existingProfile.nickname||localProfile?.nickname||localProfile?.name||fallbackName),username:safeName(existingProfile.username||localProfile?.username||email.split('@')[0]),profileId:String(existingProfile.profileId||localProfile?.id||cloudUid),updatedAt:serverTimestamp()};
       if(!profileSnap.exists())profile.createdAt=serverTimestamp();
       await setDoc(profileRef,profile,{merge:true});
-      cloudStarted=true;
-      if(cloudAdmin){try{await migrateLegacyLocalRecords();await seedLocalKnowledgeToCloud();}catch(migrationError){console.warn('Alguns registros ou respostas locais antigos não foram migrados para a nuvem:',migrationError);}}
+      cloudStarted=true;setCloudSyncState('connected','Conta autenticada e Firestore conectado.');
+      try{await migrateLegacyChatHistory();}catch(chatMigrationError){setCloudSyncState('error',chatMigrationError?.message||'Falha ao migrar histórico local.');console.warn('O histórico local do CAC não foi totalmente migrado:',chatMigrationError);}
+      if(cloudAdmin){try{await migrateLegacySchedule();await migrateLegacyLocalRecords();await seedLocalKnowledgeToCloud();setCloudSyncState('synced','Migração inicial concluída; cronograma legado verificado.');}catch(migrationError){setCloudSyncState('error',migrationError?.message||'Falha na migração inicial.');console.warn('Alguns registros, cronograma ou respostas locais antigos não foram migrados para a nuvem:',migrationError);}}
       if(cloudAdmin){try{const runtimeRef=doc(firestore,'cacConfig','runtime'),runtimeSnap=await getDoc(runtimeRef);if(!runtimeSnap.exists()){const local=localState()?.cacBase?.runtimeConfig||DEFAULT_CAC_RUNTIME_CONFIG;await setDoc(runtimeRef,{version:1,suggestionPageSize:Number(local.suggestionPageSize)||8,synonyms:clean(local.synonyms||DEFAULT_CAC_RUNTIME_CONFIG.synonyms),updatedBy:cloudUid,updatedAt:serverTimestamp()});}}catch(configSeedError){console.warn('Configuração inicial do CAC não foi publicada:',configSeedError);}}
       if(cloudAdmin){try{const testsSnap=await getDocs(query(collection(firestore,'cacTests'),limit(1)));if(testsSnap.empty){const defaults=localState()?.cacBase?.tests||DEFAULT_CAC_KNOWLEDGE_TESTS;for(const item of defaults.slice(0,100))await saveCacTest(item);}}catch(testSeedError){console.warn('Os testes padrão do CAC ainda não foram publicados:',testSeedError);}}
 
@@ -4106,7 +4189,7 @@ render();if(currentUser())startIdleLogout(false);
       const reviewsQuery=cloudAdmin?query(reviewsRef,limit(1000)):query(reviewsRef,where('ownerUid','==',cloudUid),limit(300));
       cloudUnsubs.push(onSnapshot(reviewsQuery,snap=>window.CACApplyCloudReviews?.(snap.docs.map(d=>({id:d.id,data:d.data()}))),err=>console.warn('Detalhes de treinamento indisponíveis:',err)));
       // Eventos colaborativos do calendário.
-      cloudUnsubs.push(onSnapshot(query(collection(firestore,'scheduleEvents'),limit(1000)),snap=>{const docs=snap.docs.map(d=>({id:d.id,data:d.data()}));const currentIds=new Set(docs.map(d=>String(d.id))),removed=[...lastRemoteScheduleIds].filter(id=>!currentIds.has(id)),reconcileMissing=!scheduleSnapshotReady&&!snap.metadata?.fromCache;lastRemoteScheduleIds=currentIds;if(!snap.metadata?.fromCache)scheduleSnapshotReady=true;lastOwnScheduleIds=new Set(docs.filter(d=>d.data.ownerUid===cloudUid).map(d=>String(d.id)));docs.filter(d=>d.data.ownerUid===cloudUid).forEach(d=>{const p=d.data;const sig={eventId:String(d.id),editionId:String(p.editionId||''),ownerUid:String(p.ownerUid||''),stage:safeName(p.stage),date:String(p.date||''),endDate:String(p.endDate||''),team:safeName(p.team),responsible:safeName(p.responsible),status:safeName(p.status),notes:String(p.notes||'').slice(0,5000),createdAt:String(p.createdAt||'')};lastSchedulePayloads.set(String(d.id),JSON.stringify(sig));});window.CACApplyScheduleEvents?.(docs,removed,reconcileMissing);},err=>console.warn('Eventos do calendário indisponíveis:',err)));
+      cloudUnsubs.push(onSnapshot(query(collection(firestore,'scheduleEvents'),limit(1000)),snap=>{const docs=snap.docs.map(d=>({id:d.id,data:d.data()}));const currentIds=new Set(docs.map(d=>String(d.id))),removed=[...lastRemoteScheduleIds].filter(id=>!currentIds.has(id)),reconcileMissing=!scheduleSnapshotReady&&!snap.metadata?.fromCache;lastRemoteScheduleIds=currentIds;if(!snap.metadata?.fromCache)scheduleSnapshotReady=true;lastOwnScheduleIds=new Set(cloudAdmin?docs.map(d=>String(d.id)):docs.filter(d=>d.data.ownerUid===cloudUid).map(d=>String(d.id)));docs.filter(d=>d.data.ownerUid===cloudUid).forEach(d=>{const p=d.data;const sig={eventId:String(d.id),editionId:String(p.editionId||''),ownerUid:String(p.ownerUid||''),stage:safeName(p.stage),date:String(p.date||''),endDate:String(p.endDate||''),team:safeName(p.team),responsible:safeName(p.responsible),status:safeName(p.status),notes:String(p.notes||'').slice(0,5000),createdAt:String(p.createdAt||'')};lastSchedulePayloads.set(String(d.id),JSON.stringify(sig));});window.CACApplyScheduleEvents?.(docs,removed,reconcileMissing);},err=>console.warn('Eventos do calendário indisponíveis:',err)));
       // Conversas e histórico são isolados por UID.
       cloudUnsubs.push(onSnapshot(query(collection(firestore,'users',cloudUid,'chatHistory'),orderBy('createdAt','desc'),limit(1000)),snap=>window.CACApplyCloudChat?.(snap.docs.map(d=>({id:d.id,...d.data()}))),err=>console.warn('Histórico privado do CAC indisponível:',err)));
       cloudUnsubs.push(onSnapshot(query(collection(firestore,'cacKnowledge'),limit(1000)),snap=>window.CACApplyCloudKnowledge?.(snap.docs.map(d=>({id:d.id,data:d.data()}))),err=>console.warn('Base permanente do CAC indisponível:',err)));
@@ -4166,16 +4249,33 @@ render();if(currentUser())startIdleLogout(false);
       await setDoc(doc(firestore,'trainingReviews',`${cloudUid}_${attempt.id}`),{ownerUid:cloudUid,attemptId:String(attempt.id),editionId,review:clean(attempt.review||[]),createdAt:serverTimestamp()});
        await logActivity('training_attempt',`${Number(attempt.correct)||0}/${Number(attempt.total)||0} · ${Number(attempt.percent)||0}%`).catch(err=>console.warn('Registro de atividade de treinamento pendente:',err));
     }
-    async function saveChatMessage(editionId,message){
-      if(!signed()||!message?.id)return;
-      const payload={id:String(message.id),editionId:String(editionId||''),role:message.role==='bot'?'bot':'user',text:String(message.text||'').slice(0,30000),createdAt:String(message.createdAt||new Date().toISOString())};
-      if(message.answer)payload.answer=clean(message.answer);
-      if(message.sources)payload.sources=clean(message.sources).slice(0,30);
-      if(message.attachment)payload.attachment={name:safeName(message.attachment.name),size:Number(message.attachment.size)||0,type:safeName(message.attachment.type)};
-      await setDoc(doc(firestore,'users',cloudUid,'chatHistory',payload.id),payload,{merge:true});
-      const history=(localState()?.editions||[]).find(e=>String(e.id)===String(editionId))?.chatHistory||[];
-      const transcript=history.slice(-10).map(m=>{const a=m.answer||{},body=m.role==='bot'&&a?[a.title,a.intro,...(a.sections||[]).flatMap(x=>[x.heading,...(x.paragraphs||[]),...(x.items||[]) ]),a.note,a.sources?.map(x=>`${x.sourceName||''} ${x.section||''} ${x.detail||''}`).join(' | ')].filter(Boolean).join('\n'):(m.text||'');return `${m.role==='user'?'USUÁRIO':'CAC'} | ${m.createdAt||''}\n${String(body).slice(0,12000)}`}).join('\n\n------------------------------\n\n');
-      await setDoc(doc(firestore,'chatTranscripts',`${cloudUid}_${String(editionId||'default').replace(/[^a-zA-Z0-9_-]/g,'_')}`),{uid:cloudUid,editionId:String(editionId||''),transcript,updatedAt:serverTimestamp(),messageCount:Math.min(history.length,10)},{merge:true});
+    async function pruneCloudChatHistory(editionId){
+      if(!signed())return;
+      const ref=collection(firestore,'users',cloudUid,'chatHistory');
+      const snap=await getDocs(query(ref,orderBy('createdAt','desc'),limit(1000)));
+      const old=snap.docs.filter(d=>String(d.data().editionId||'')===String(editionId||'')).slice(10);
+      for(let i=0;i<old.length;i+=400){const batch=writeBatch(firestore);old.slice(i,i+400).forEach(d=>batch.delete(d.ref));await batch.commit();}
+    }
+    function saveChatMessage(editionId,message){
+      if(!signed()||!message?.id)return Promise.resolve(false);
+      const persist=async()=>{
+        setCloudSyncState('syncing','Salvando conversa da CAC…');
+        const payload={id:String(message.id),editionId:String(editionId||''),role:message.role==='bot'?'bot':'user',text:String(message.text||'').slice(0,30000),createdAt:String(message.createdAt||new Date().toISOString())};
+        if(message.answer)payload.answer=clean(message.answer);
+        if(message.sources)payload.sources=clean(message.sources).slice(0,30);
+        if(message.attachment)payload.attachment={name:safeName(message.attachment.name),size:Number(message.attachment.size)||0,type:safeName(message.attachment.type)};
+        await setDoc(doc(firestore,'users',cloudUid,'chatHistory',payload.id),payload,{merge:true});
+        await pruneCloudChatHistory(editionId);
+        const history=(localState()?.editions||[]).find(e=>String(e.id)===String(editionId))?.chatHistory||[];
+        const lastMessages=history.slice(-10);
+        const transcript=lastMessages.map(m=>{const a=m.answer||{},body=m.role==='bot'&&a?[a.title,a.intro,...(a.sections||[]).flatMap(x=>[x.heading,...(x.paragraphs||[]),...(x.items||[]) ]),a.note,a.sources?.map(x=>`${x.sourceName||''} ${x.section||''} ${x.detail||''}`).join(' | ')].filter(Boolean).join('\n'):(m.text||'');return `${m.role==='user'?'USUÁRIO':'CAC'} | ${m.createdAt||''}\n${String(body).slice(0,12000)}`}).join('\n\n------------------------------\n\n');
+        await setDoc(doc(firestore,'chatTranscripts',`${cloudUid}_${String(editionId||'default').replace(/[^a-zA-Z0-9_-]/g,'_')}`),{uid:cloudUid,editionId:String(editionId||''),transcript,updatedAt:serverTimestamp(),messageCount:lastMessages.length},{merge:true});
+        setCloudSyncState('synced','Conversa da CAC salva no Firestore.');
+        return true;
+      };
+      const queued=chatWriteQueue.then(persist,persist);
+      chatWriteQueue=queued.catch(err=>{console.warn('Fila de sincronização do chat recuperada após falha:',err);});
+      return queued;
     }
     async function exportChatTranscripts(){
       if(!signed()||!cloudAdmin)throw new Error('Somente o administrador pode exportar os registros das conversas.');
@@ -4227,7 +4327,7 @@ render();if(currentUser())startIdleLogout(false);
       submitChatSuggestion:item=>submitUserRecord('chatSuggestions',item,['question','answer','sourceUrl','references','submittedBy','status']),
       resolveChatSuggestion:id=>signed()&&cloudAdmin?deleteDoc(doc(firestore,'chatSuggestions',String(id))):Promise.resolve(),
       setUserRole, disableUser,
-      get status(){return {connected:signed()&&cloudStarted,isAdmin:cloudAdmin,uid:cloudUid||null};}
+      get status(){return {connected:signed()&&cloudStarted,isAdmin:cloudAdmin,uid:cloudUid||null,syncState:cloudSyncState,syncMessage:cloudSyncMessage};}
     });
 
     // Retoma a sessão persistida somente na primeira resolução de autenticação da página.
