@@ -4566,5 +4566,184 @@ window.CACCloudStatusChanged = info => {
     console.error("Não foi possível inicializar o Firebase:", firebaseError);
   }
 </script>
+<script>
+/* CAC 1.4.6 — cobertura de dúvidas sobre trajetória escolar e sugestões respondíveis.
+   Extensão isolada: não altera autenticação, Firebase/Firestore, dados de cotas,
+   cursos, treinamento, cronograma ou estrutura de navegação. */
+(function () {
+  'use strict';
+
+  const baseAnswer = window.answerFromKnowledge;
+  const baseSuggestionsAnswer = window.cacSuggestionsAnswer;
+  const baseSuggestedQuestionsFor = window.cacSuggestedQuestionsFor;
+
+  const norm = value => (typeof normalizeSearch === 'function'
+    ? normalizeSearch(String(value || ''))
+    : String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase());
+
+  function schoolTransferAnswer(question) {
+    const q = String(question || '');
+    const n = norm(q);
+    const isSchoolHistory = /(historico|trajetoria escolar|transferencia|transferiu|mudou de escola|mudanca de escola|passou por escolas|estudou|cursou|frequentou|parte do ensino medio|ensino fundamental)/.test(n);
+    const isSchoolQuota = /(cota|cotas|escola publica|rede publica|ensino medio|egresso|reserva de vagas|historico|escola de origem|transferencia|documento)/.test(n);
+    if (!isSchoolHistory || !isSchoolQuota) return null;
+
+    const publicToPublic = /(entre duas escolas publicas|duas escolas publicas|de escola publica para outra publica|publica para publica|transferencia entre escolas publicas)/.test(n);
+    const privateToPublic = /(particular para publica|privada para publica|escola particular e depois.*publica|particular.*depois.*publica|transferiu.*particular.*publica|publica.*particular|particular.*publica)/.test(n);
+    const publicToPrivate = /(publica para particular|publica para privada|escola publica e depois.*particular|publica.*depois.*particular|transferiu.*publica.*particular)/.test(n);
+    const privateAny = /(particular|privada|sistema s|sesc|senai|sesi|senac|filantropica|confessional)/.test(n);
+    const fundamentalOnly = /(somente|apenas).*(fundamental|fundamental ii|fundamental 2)/.test(n) && !/(cursou|estudou|frequentou|parte).*(ensino medio|medio)/.test(n);
+
+    let assessment = 'A transferência, por si só, não decide o enquadramento. O que importa é reconstruir todo o percurso do ensino médio e verificar a natureza de cada instituição e de cada período cursado.';
+    if (publicToPublic) {
+      assessment = 'Se todas as etapas do ensino médio foram cursadas em escolas públicas, uma transferência entre escolas públicas não afasta, por si só, o requisito escolar. Ainda é necessário comprovar o percurso integral e verificar se não houve período cursado em instituição não admitida pelo edital.';
+    } else if (privateToPublic || publicToPrivate) {
+      assessment = 'Se houve matrícula e frequência em escola particular durante qualquer parte do ensino médio, a posterior transferência para escola pública não apaga esse período. Em princípio, não se atende ao requisito de egresso do sistema público para as cotas vinculadas à escola pública, conforme os itens 5.4.1 e 5.4.3.';
+    } else if (fundamentalOnly) {
+      assessment = 'Se a passagem pela escola particular ocorreu somente no ensino fundamental, isso, isoladamente, não afasta o requisito escolar do PS UFPA 2027, que trata do percurso do ensino médio. É preciso confirmar que nenhuma parte do ensino médio foi cursada em instituição não admitida pelo edital.';
+    } else if (privateAny) {
+      assessment = 'Se o histórico registrar disciplina ou série do ensino médio cursada em escola particular, comunitária, filantrópica, confessional ou do Sistema S, a regra do item 5.4.3 deve ser aplicada, mesmo que tenha havido bolsa, gratuidade ou custeio público. A exceção expressa do item 5.4.2 para escola comunitária conveniada na educação do campo precisa ser verificada documentalmente.';
+    }
+
+    return cacMake(
+      'Como analisar um histórico escolar com transferência entre escolas',
+      assessment,
+      [
+        {
+          heading: '1. Reconstrua o percurso completo do ensino médio',
+          items: [
+            'Organize os períodos em ordem cronológica: ano/série, semestre, instituição, município e período de matrícula.',
+            'Identifique em qual escola o candidato cursou cada série e se houve transferência, aproveitamento de estudos, dependência ou conclusão por certificação.',
+            'Não analise apenas o último histórico ou a escola em que o candidato concluiu: verifique também a escola de origem e os períodos anteriores.'
+          ]
+        },
+        {
+          heading: '2. Classifique cada instituição e cada período',
+          items: [
+            'Escola pública: instituição criada/incorporada, mantida e administrada pelo Poder Público.',
+            'O item 5.4.2 também equipara a escola pública a escola comunitária que atua no âmbito da educação do campo e é conveniada com o Poder Público. Exija elementos que permitam confirmar essa condição.',
+            'O item 5.4.3 afasta o enquadramento quando houve disciplina(s) ou série(s) isolada(s) do ensino médio em escola particular, comunitária, filantrópica, confessional ou do Sistema S, observada a exceção específica do item 5.4.2.',
+            'Bolsa integral, gratuidade ou pagamento/custeio pelo Poder Público não transforma uma instituição privada em escola pública para esse critério.'
+          ]
+        },
+        {
+          heading: '3. Aplique a regra aos cenários de transferência',
+          items: [
+            'Pública → pública: pode atender ao requisito, desde que todo o ensino médio esteja comprovado em instituições admitidas pelo edital.',
+            'Particular → pública: a transferência posterior não elimina o período do ensino médio cursado na particular; em regra, não atende ao requisito escolar.',
+            'Pública → particular: a parte cursada na particular também pode afastar o enquadramento, ainda que o candidato tenha concluído em escola pública.',
+            'Sistema S ou outra instituição listada no item 5.4.3: verifique se houve matrícula em disciplina/série do ensino médio. Curso livre ou atividade extracurricular não deve ser confundido automaticamente com escolarização do ensino médio.',
+            'EJA e certificação: o item 5.4.1 admite EJA integral e certificação por ENEM, ENCCEJA ou exames estaduais nas condições ali previstas, desde que não tenha havido frequência em qualquer parte do ensino médio em escola privada.'
+          ]
+        },
+        {
+          heading: '4. Documentos para conferência',
+          items: [
+            'Histórico escolar completo do ensino médio, com identificação de todas as instituições e séries/períodos cursados.',
+            'Certificado de conclusão do ensino médio ou documento de certificação admitido pelo edital.',
+            'Quando o histórico não esclarecer a transferência, solicite documento escolar complementar que identifique a escola de origem, a escola de destino e as datas/períodos cursados.',
+            'Se a natureza da instituição for duvidosa, peça documento oficial que esclareça sua dependência administrativa ou, no caso de escola comunitária de educação do campo, o convênio com o Poder Público.'
+          ]
+        },
+        {
+          heading: '5. Conclusão administrativa',
+          items: [
+            'Registre a sequência escolar e a regra aplicada, indicando o item do edital que fundamenta a análise.',
+            'Se faltar página, período, identificação da escola ou comprovação de sua natureza, não presuma que o requisito foi atendido: solicite complementação ou encaminhe à instância responsável.',
+            'A resposta do CAC é uma orientação preliminar; a decisão sobre a documentação individual cabe à banca/instância de habilitação competente.'
+          ]
+        }
+      ],
+      'Base normativa: Edital PS UFPA 2027, itens 5.4.1, 5.4.2 e 5.4.3; documentação geral do item 11.1. Os documentos complementares mencionados são meios de esclarecer o caso concreto, não uma lista adicional de exigências literais do edital.',
+      [{ sourceName: 'Edital nº 07/2026-COPERPS — PS UFPA 2027', section: 'Itens 5.4.1 a 5.4.3 e 11.1', detail: 'Requisito de escola pública, exceção da educação do campo conveniada e documentação escolar' }],
+      {
+        confidence: 1,
+        suggestions: [
+          'Se o candidato estudou dois anos em escola pública e um ano em escola particular, pode usar a cota?',
+          'A transferência entre duas escolas públicas prejudica a cota?',
+          'Escola particular apenas no ensino fundamental impede a cota do ensino médio?',
+          'Curso técnico no Sistema S conta como ensino médio em escola privada?',
+          'Quais documentos devo solicitar quando o histórico não mostra a escola de origem?'
+        ]
+      }
+    );
+  }
+
+  window.answerFromKnowledge = function (question, attachment) {
+    if (!attachment) {
+      const schoolAnswer = schoolTransferAnswer(question);
+      if (schoolAnswer) return schoolAnswer;
+    }
+    return baseAnswer.call(this, question, attachment);
+  };
+
+  // Only show question prompts with a corresponding FAQ entry or a deterministic
+  // handler above. This prevents the assistant from suggesting unsupported tasks.
+  window.cacSuggestedQuestionsFor = function (query) {
+    const n = norm(query);
+    if (/(historico|trajetoria escolar|transferencia|transferiu|mudou de escola|escola publica)/.test(n)) {
+      return [
+        'Como analisar um histórico escolar com transferência entre escolas?',
+        'Se o candidato estudou dois anos em escola pública e um ano em escola particular, pode usar a cota?',
+        'A transferência entre duas escolas públicas prejudica a cota?',
+        'Escola particular apenas no ensino fundamental impede a cota do ensino médio?',
+        'Curso técnico no Sistema S conta como ensino médio em escola privada?',
+        'Quais documentos devo solicitar quando o histórico não mostra a escola de origem?'
+      ];
+    }
+
+    const edition = typeof activeEdition === 'function' ? activeEdition() : null;
+    const faqs = (state?.cacBase?.faqs || []).filter(f =>
+      f && f.enabled !== false && !f.deleted && (!f.editionId || !edition || f.editionId === edition.id) &&
+      String(f.question || '').trim()
+    );
+    const tokens = n.split(/\s+/).filter(t => t.length > 2);
+    const ranked = faqs.map(f => {
+      const text = norm([f.question, f.category, f.keywords, f.aliases, ...(f.relatedQuestions || [])].join(' '));
+      const score = tokens.reduce((sum, token) => sum + (text.includes(token) ? 1 : 0), 0);
+      return { question: String(f.question).trim(), score };
+    }).filter(x => x.score > 0).sort((a, b) => b.score - a.score);
+
+    const chosen = ranked.slice(0, 6).map(x => x.question);
+    if (chosen.length) return [...new Set(chosen)].slice(0, 6);
+
+    return faqs.slice(0, 6).map(f => String(f.question).trim());
+  };
+
+  window.cacSuggestionsAnswer = function (edition, page = 0) {
+    const faqs = (state?.cacBase?.faqs || []).filter(f =>
+      f && f.enabled !== false && !f.deleted && (!f.editionId || f.editionId === edition?.id) &&
+      String(f.question || '').trim()
+    );
+    const curated = isUfpa2027Edition(edition) ? [
+      'Como analisar um histórico escolar com transferência entre escolas?'
+    ] : [];
+    const all = [...new Set([...curated, ...faqs.map(f => String(f.question).trim())])];
+    const pageSize = 8;
+    const totalPages = Math.max(1, Math.ceil(all.length / pageSize));
+    const current = Math.max(0, Math.min(totalPages - 1, Number(page) || 0));
+    const suggestions = all.slice(current * pageSize, (current + 1) * pageSize);
+    if (current + 1 < totalPages) suggestions.push(`Mais sugestões — página ${current + 2}`);
+    if (current > 0) suggestions.push('Voltar às sugestões iniciais');
+
+    return cacMake(
+      'Sugestões do CAC',
+      'Estas perguntas correspondem a respostas estruturadas na base da edição ou a rotinas específicas do CAC. Ao selecionar uma delas, o assistente consulta o conteúdo correspondente.',
+      [
+        { heading: 'Temas cobertos', items: ['Regras e interpretação do edital.','Trajetória escolar, cotas e documentos.','Renda, bancas de validação, recursos e habilitação.','Cursos, ofertas, vagas e quantitativos cadastrados.'] }
+      ],
+      'Quando uma situação depender de documento individual, o CAC orienta a conferência e não substitui a decisão da banca responsável.',
+      [],
+      { suggestions, confidence: 1 }
+    );
+  };
+
+  window.CACSchoolTransferCoverage = {
+    version: '1.4.6',
+    ready: true,
+    topics: ['trajetória escolar', 'transferência pública-pública', 'transferência público-privada', 'transferência privada-pública', 'Sistema S', 'EJA', 'certificação', 'documentação incompleta']
+  };
+})();
+</script>
 </body>
 </html>
